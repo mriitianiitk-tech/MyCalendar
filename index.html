@@ -19,13 +19,50 @@
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <style>
     * { font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif; -webkit-tap-highlight-color: transparent; }
-    body { background: #f1f5f9; color: #0f172a; overscroll-behavior-y: contain; }
+    body { background: #f1f5f9; color: #0f172a; overscroll-behavior-y: contain; transition: background-color 0.2s, color 0.2s; }
     .no-scrollbar::-webkit-scrollbar { display: none; }
     .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
     .safe-bottom { padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 4.75rem); }
     .sheet-modal { animation: slideUp 0.2s ease-out; }
     @keyframes slideUp { from { transform: translateY(24px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+    .drawer-panel { animation: slideLeft 0.2s ease-out; }
+    @keyframes slideLeft { from { transform: translateX(100%); } to { transform: translateX(0); } }
     .cal-cell { min-height: 46px; }
+    .feed-divider { border: 0; border-top: 1px solid #cbd5e1; margin: 0.75rem 0; }
+
+    /* Dark Mode Theme Overrides */
+    html.dark body { background: #020617; color: #f1f5f9; }
+    html.dark #appShell { background: #0f172a; }
+    html.dark header, html.dark #bottomNav { background: rgba(15, 23, 42, 0.96) !important; border-color: #1e293b !important; }
+    html.dark .bg-white { background-color: #1e293b !important; }
+    html.dark .bg-white\/95 { background-color: rgba(15, 23, 42, 0.96) !important; }
+    html.dark .bg-white\/80 { background-color: rgba(30, 41, 59, 0.85) !important; }
+    html.dark .bg-slate-50 { background-color: #0f172a !important; }
+    html.dark .bg-slate-100 { background-color: #334155 !important; }
+    html.dark .hover\:bg-slate-100:hover, html.dark .hover\:bg-slate-200:hover { background-color: #475569 !important; }
+    html.dark .border-slate-200, html.dark .border-slate-300, html.dark .border-slate-100 { border-color: #334155 !important; }
+    html.dark .text-slate-900 { color: #f8fafc !important; }
+    html.dark .text-slate-800 { color: #e2e8f0 !important; }
+    html.dark .text-slate-700 { color: #cbd5e1 !important; }
+    html.dark .text-slate-600 { color: #94a3b8 !important; }
+    html.dark .text-slate-500 { color: #94a3b8 !important; }
+    html.dark .text-slate-400 { color: #94a3b8 !important; }
+    html.dark .feed-divider { border-top-color: #334155; }
+    html.dark input, html.dark select, html.dark textarea {
+      background-color: #0f172a !important;
+      color: #f8fafc !important;
+      border-color: #475569 !important;
+    }
+    html.dark .bg-indigo-50 { background-color: rgba(79, 70, 229, 0.22) !important; }
+    html.dark .text-indigo-700, html.dark .text-indigo-900 { color: #a5b4fc !important; }
+    html.dark .bg-emerald-50 { background-color: rgba(16, 185, 129, 0.18) !important; }
+    html.dark .text-emerald-700, html.dark .text-emerald-800 { color: #6ee7b7 !important; }
+    html.dark .bg-amber-50 { background-color: rgba(245, 158, 11, 0.18) !important; }
+    html.dark .border-amber-200 { border-color: rgba(251, 191, 36, 0.35) !important; }
+    html.dark .text-amber-900, html.dark .text-amber-800 { color: #fcd34d !important; }
+    html.dark .bg-rose-50 { background-color: rgba(244, 63, 94, 0.18) !important; }
+    html.dark .border-rose-200 { border-color: rgba(251, 113, 133, 0.35) !important; }
+    html.dark .text-rose-800, html.dark .text-rose-700 { color: #fda4af !important; }
   </style>
 </head>
 <body class="min-h-screen antialiased">
@@ -86,16 +123,20 @@
         </div>
       </div>
       <div class="flex items-center gap-1.5 shrink-0">
-        <button id="btnInstallPwa" type="button" title="Install App on Phone"
-          class="p-2 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 transition">
-          <i data-lucide="smartphone" class="w-4 h-4"></i>
+        <button id="btnThemeToggle" type="button" title="Toggle Dark / Light Mode"
+          class="p-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 transition">
+          <i data-lucide="moon" class="w-4 h-4"></i>
+        </button>
+        <button id="btnDisplaySettings" type="button" title="Display, Font Size & Accent Colors"
+          class="p-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 transition">
+          <i data-lucide="palette" class="w-4 h-4"></i>
         </button>
         <button id="btnSyncNow" type="button" title="Sync with Google Sheet"
           class="p-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 transition">
           <i data-lucide="refresh-cw" class="w-4 h-4"></i>
         </button>
         <button id="btnQuickAdd" type="button"
-          class="hidden px-3 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold flex items-center gap-1 shadow-sm transition">
+          class="hidden px-2.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold flex items-center gap-1 shadow-sm transition">
           <i data-lucide="plus" class="w-3.5 h-3.5"></i><span>Add</span>
         </button>
         <button id="btnSignOut" type="button" title="Sign Out"
@@ -115,6 +156,30 @@
 
   <!-- Fixed Smartphone Bottom Navigation -->
   <nav id="bottomNav" class="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-2xl z-40 bg-white/95 backdrop-blur border-t border-slate-200 px-1.5 py-1.5 flex items-center justify-around shadow-lg"></nav>
+</div>
+
+<!-- ==================== RIGHT SLIDE-OUT FILTER & DISPLAY TOOLBAR ==================== -->
+<div id="filterDrawerOverlay" class="fixed inset-0 z-50 hidden bg-slate-900/50 backdrop-blur-[2px] flex justify-end">
+  <aside id="filterDrawer" class="drawer-panel w-80 max-w-[86vw] h-full bg-white shadow-2xl border-l border-slate-200 flex flex-col overflow-hidden">
+    <div class="flex items-center justify-between px-4 py-3.5 border-b border-slate-100 shrink-0">
+      <div class="flex items-center gap-2">
+        <i data-lucide="sliders-horizontal" class="w-4 h-4 text-indigo-600"></i>
+        <h2 class="text-sm font-extrabold text-slate-900">Filters &amp; Display</h2>
+      </div>
+      <button id="btnCloseFilterDrawer" type="button" class="p-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600">
+        <i data-lucide="x" class="w-4 h-4"></i>
+      </button>
+    </div>
+    <div id="filterDrawerBody" class="p-4 overflow-y-auto flex-1 space-y-5"></div>
+    <div class="p-3 border-t border-slate-100 shrink-0 flex items-center justify-between gap-2">
+      <button id="btnInstallPwa" type="button" class="flex-1 py-2 px-3 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-xs font-bold flex items-center justify-center gap-1.5 transition">
+        <i data-lucide="smartphone" class="w-3.5 h-3.5"></i><span>Install PWA</span>
+      </button>
+      <button id="btnDrawerDone" type="button" class="flex-1 py-2 px-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold transition">
+        Done
+      </button>
+    </div>
+  </aside>
 </div>
 
 <!-- ==================== REUSABLE BOTTOM-SHEET MODAL ==================== -->
@@ -144,6 +209,35 @@ const STORAGE_KEY = 'blw_command_hub_v3_state';
 const GAS_URL_KEY = 'blw_command_hub_gas_url';
 const SESSION_KEY = 'blw_command_hub_session';
 const CAL_FOLDED_KEY = 'blw_command_hub_cal_folded';
+const PREFS_KEY = 'blw_command_hub_prefs_v1';
+
+const ACCENT_PALETTE = {
+  rose:    { label: 'Red',    dot: '#e11d48', lightBg: '#fff1f2', lightBorder: '#fecdd3', lightText: '#9f1239', darkBg: 'rgba(225,29,72,0.16)',  darkBorder: 'rgba(251,113,133,0.45)', darkText: '#fda4af' },
+  amber:   { label: 'Yellow', dot: '#d97706', lightBg: '#fffbeb', lightBorder: '#fde68a', lightText: '#92400e', darkBg: 'rgba(217,119,6,0.18)',  darkBorder: 'rgba(251,191,36,0.45)',  darkText: '#fcd34d' },
+  blue:    { label: 'Blue',   dot: '#2563eb', lightBg: '#eff6ff', lightBorder: '#bfdbfe', lightText: '#1e40af', darkBg: 'rgba(37,99,235,0.18)',  darkBorder: 'rgba(96,165,250,0.45)',  darkText: '#93c5fd' },
+  indigo:  { label: 'Indigo', dot: '#4f46e5', lightBg: '#eef2ff', lightBorder: '#c7d2fe', lightText: '#3730a3', darkBg: 'rgba(79,70,229,0.20)',  darkBorder: 'rgba(129,140,248,0.45)', darkText: '#a5b4fc' },
+  violet:  { label: 'Purple', dot: '#7c3aed', lightBg: '#f5f3ff', lightBorder: '#ddd6fe', lightText: '#5b21b6', darkBg: 'rgba(124,58,237,0.20)', darkBorder: 'rgba(167,139,250,0.45)', darkText: '#c4b5fd' },
+  emerald: { label: 'Green',  dot: '#059669', lightBg: '#ecfdf5', lightBorder: '#a7f3d0', lightText: '#065f46', darkBg: 'rgba(5,150,105,0.18)',  darkBorder: 'rgba(52,211,153,0.45)',  darkText: '#6ee7b7' },
+  pink:    { label: 'Pink',   dot: '#db2777', lightBg: '#fdf2f8', lightBorder: '#fbcfe8', lightText: '#9d174d', darkBg: 'rgba(219,39,119,0.18)', darkBorder: 'rgba(244,114,182,0.45)', darkText: '#f9a8d4' },
+  teal:    { label: 'Teal',   dot: '#0d9488', lightBg: '#f0fdfa', lightBorder: '#99f6e4', lightText: '#115e59', darkBg: 'rgba(13,148,136,0.18)', darkBorder: 'rgba(45,212,191,0.45)',  darkText: '#5eead4' },
+  orange:  { label: 'Orange', dot: '#ea580c', lightBg: '#fff7ed', lightBorder: '#fed7aa', lightText: '#9a3412', darkBg: 'rgba(234,88,12,0.18)',  darkBorder: 'rgba(251,146,60,0.45)',  darkText: '#fdba74' },
+  slate:   { label: 'Slate',  dot: '#475569', lightBg: '#f8fafc', lightBorder: '#cbd5e1', lightText: '#334155', darkBg: 'rgba(100,116,139,0.22)',darkBorder: 'rgba(148,163,184,0.45)', darkText: '#cbd5e1' }
+};
+
+const DEFAULT_ACCENTS = {
+  staff: 'rose',
+  protocol: 'blue',
+  meetings: 'amber',
+  nitya: 'pink',
+  blw_calendar: 'emerald'
+};
+
+let prefs = {
+  theme: 'light',
+  fontScale: 100,
+  accents: { ...DEFAULT_ACCENTS },
+  foldedSections: {}
+};
 const DEFAULT_GAS_URL = 'https://script.google.com/macros/s/AKfycbzZ3MWJuawBcfwxXOpMI-LZ1qncIhHmUZBQePCE-rzCK_hGl9OeqOqjIZ5FRyoaoAX9/exec';
 
 const CORE_MODULES = [
@@ -287,7 +381,8 @@ let ui = {
   calYear: new Date().getFullYear(),
   calMonth: new Date().getMonth(),
   selectedDate: TODAY_ISO,
-  calLayer: 'all', // 'all' | 'todos' | moduleKey
+  selectedLayers: null, // null = all permitted modules selected, else array of module keys
+  showTodosOnly: false,
   staffFilter: 'all',
   staffSearch: '',
   protocolSub: 'requests',
@@ -325,6 +420,294 @@ function loadLocalState() {
 
 function saveLocalState() {
   try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) {}
+}
+
+function loadPrefs() {
+  try {
+    const raw = localStorage.getItem(PREFS_KEY);
+    if (raw) {
+      const p = JSON.parse(raw);
+      if (p && typeof p === 'object') {
+        prefs.theme = p.theme === 'dark' ? 'dark' : 'light';
+        prefs.fontScale = Math.min(130, Math.max(85, Number(p.fontScale) || 100));
+        prefs.accents = { ...DEFAULT_ACCENTS, ...(p.accents || {}) };
+        prefs.foldedSections = (p.foldedSections && typeof p.foldedSections === 'object') ? p.foldedSections : {};
+      }
+    }
+  } catch (e) {}
+}
+
+function savePrefs() {
+  try { localStorage.setItem(PREFS_KEY, JSON.stringify(prefs)); } catch (e) {}
+}
+
+function applyDisplayPrefs() {
+  const isDark = prefs.theme === 'dark';
+  document.documentElement.classList.toggle('dark', isDark);
+  document.documentElement.style.fontSize = `${prefs.fontScale}%`;
+  const themeMeta = document.querySelector('meta[name="theme-color"]');
+  if (themeMeta) themeMeta.setAttribute('content', isDark ? '#0f172a' : '#4f46e5');
+  const btn = document.getElementById('btnThemeToggle');
+  if (btn) {
+    btn.innerHTML = `<i data-lucide="${isDark ? 'sun' : 'moon'}" class="w-4 h-4"></i>`;
+  }
+}
+
+function getModuleAccent(modKey) {
+  const colorKey = (prefs.accents && prefs.accents[modKey]) || DEFAULT_ACCENTS[modKey] || 'slate';
+  const pal = ACCENT_PALETTE[colorKey] || ACCENT_PALETTE.slate;
+  const isDark = prefs.theme === 'dark';
+  return {
+    key: colorKey,
+    label: pal.label,
+    dot: pal.dot,
+    bg: isDark ? pal.darkBg : pal.lightBg,
+    border: isDark ? pal.darkBorder : pal.lightBorder,
+    text: isDark ? pal.darkText : pal.lightText
+  };
+}
+
+function getActiveLayerKeys() {
+  const permittedKeys = getPermittedModules().map(m => m.key);
+  if (!Array.isArray(ui.selectedLayers)) return permittedKeys;
+  return ui.selectedLayers.filter(k => permittedKeys.includes(k));
+}
+
+function openDisplaySettingsModal() {
+  const mods = getPermittedModules();
+  const colorKeys = Object.keys(ACCENT_PALETTE);
+  openModal('Display & Accent Settings', 'Customize theme, text size & category colors', `
+    <div class="space-y-4">
+      <!-- Theme Mode -->
+      <div>
+        <div class="text-xs font-extrabold uppercase tracking-wider text-slate-500 mb-2">Appearance</div>
+        <div class="grid grid-cols-2 gap-2">
+          <button type="button" data-set-theme="light" class="py-2.5 px-3 rounded-xl border text-xs font-bold flex items-center justify-center gap-2 transition ${prefs.theme === 'light' ? 'bg-indigo-600 text-white border-indigo-600' : 'bg-slate-50 text-slate-700 border-slate-200'}">
+            <i data-lucide="sun" class="w-4 h-4"></i>Light Mode
+          </button>
+          <button type="button" data-set-theme="dark" class="py-2.5 px-3 rounded-xl border text-xs font-bold flex items-center justify-center gap-2 transition ${prefs.theme === 'dark' ? 'bg-indigo-600 text-white border-indigo-600' : 'bg-slate-50 text-slate-700 border-slate-200'}">
+            <i data-lucide="moon" class="w-4 h-4"></i>Dark Mode
+          </button>
+        </div>
+      </div>
+
+      <!-- Font Size -->
+      <div>
+        <div class="flex items-center justify-between mb-2">
+          <span class="text-xs font-extrabold uppercase tracking-wider text-slate-500">Font Size</span>
+          <span id="settingsFontPct" class="text-xs font-extrabold text-indigo-600">${prefs.fontScale}%</span>
+        </div>
+        <div class="flex items-center gap-2">
+          <button type="button" id="btnFontDecModal" class="flex-1 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-sm font-extrabold">A−</button>
+          <button type="button" id="btnFontResetModal" class="px-3 py-2 rounded-xl border border-slate-200 text-xs font-bold text-slate-600">Reset</button>
+          <button type="button" id="btnFontIncModal" class="flex-1 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-sm font-extrabold">A+</button>
+        </div>
+      </div>
+
+      <!-- Category Accent Colors -->
+      <div>
+        <div class="flex items-center justify-between mb-2">
+          <span class="text-xs font-extrabold uppercase tracking-wider text-slate-500">Category Accent Colors</span>
+          <button type="button" id="btnResetAccents" class="text-[11px] font-bold text-indigo-600 hover:underline">Reset Defaults</button>
+        </div>
+        <div class="space-y-2.5">
+          ${mods.map(m => {
+            const cur = getModuleAccent(m.key);
+            return `
+              <div class="p-2.5 rounded-xl border border-slate-200 bg-slate-50/70 space-y-2">
+                <div class="flex items-center justify-between">
+                  <div class="flex items-center gap-2">
+                    <span class="w-3 h-3 rounded-full shrink-0" style="background:${cur.dot}"></span>
+                    <span class="text-xs font-bold text-slate-900">${esc(m.label)}</span>
+                  </div>
+                  <span class="text-[10px] font-bold px-2 py-0.5 rounded-full" style="background:${cur.bg};color:${cur.text};border:1px solid ${cur.border}">${esc(cur.label)}</span>
+                </div>
+                <div class="flex items-center gap-1.5 flex-wrap">
+                  ${colorKeys.map(ck => {
+                    const p = ACCENT_PALETTE[ck];
+                    const active = cur.key === ck;
+                    return `<button type="button" data-accent-mod="${esc(m.key)}" data-accent-color="${ck}" title="${p.label}"
+                      class="w-6 h-6 rounded-full transition flex items-center justify-center ${active ? 'ring-2 ring-offset-2 ring-indigo-500 scale-110' : 'opacity-80 hover:opacity-100'}"
+                      style="background:${p.dot}">${active ? '<span class="w-2 h-2 rounded-full bg-white"></span>' : ''}</button>`;
+                  }).join('')}
+                </div>
+              </div>
+            `;
+          }).join('')}
+        </div>
+      </div>
+    </div>
+  `);
+
+  const body = document.getElementById('modalBody');
+  body.querySelectorAll('[data-set-theme]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      prefs.theme = btn.getAttribute('data-set-theme');
+      savePrefs(); applyDisplayPrefs(); renderApp(); openDisplaySettingsModal();
+    });
+  });
+  document.getElementById('btnFontDecModal')?.addEventListener('click', () => {
+    prefs.fontScale = Math.max(85, prefs.fontScale - 5);
+    savePrefs(); applyDisplayPrefs(); openDisplaySettingsModal();
+  });
+  document.getElementById('btnFontIncModal')?.addEventListener('click', () => {
+    prefs.fontScale = Math.min(130, prefs.fontScale + 5);
+    savePrefs(); applyDisplayPrefs(); openDisplaySettingsModal();
+  });
+  document.getElementById('btnFontResetModal')?.addEventListener('click', () => {
+    prefs.fontScale = 100;
+    savePrefs(); applyDisplayPrefs(); openDisplaySettingsModal();
+  });
+  document.getElementById('btnResetAccents')?.addEventListener('click', () => {
+    prefs.accents = { ...DEFAULT_ACCENTS };
+    savePrefs(); renderApp(); openDisplaySettingsModal(); showToast('Accent colors reset');
+  });
+  body.querySelectorAll('[data-accent-mod]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const mk = btn.getAttribute('data-accent-mod');
+      const ck = btn.getAttribute('data-accent-color');
+      prefs.accents[mk] = ck;
+      savePrefs(); renderApp(); openDisplaySettingsModal();
+    });
+  });
+}
+
+function renderFilterDrawerContent() {
+  const body = document.getElementById('filterDrawerBody');
+  if (!body) return;
+  const permitted = getPermittedModules();
+  const activeKeys = getActiveLayerKeys();
+  const pendingTodos = getAllPendingTodos();
+
+  body.innerHTML = `
+    <!-- Multi-Select Layer Filters -->
+    <div class="space-y-2.5">
+      <div class="flex items-center justify-between">
+        <span class="text-xs font-extrabold uppercase tracking-wider text-slate-500">Calendar Layers</span>
+        <div class="flex items-center gap-2">
+          <button type="button" id="btnFilterSelectAll" class="text-[11px] font-bold text-indigo-600 hover:underline">All</button>
+          <span class="text-slate-300">|</span>
+          <button type="button" id="btnFilterClearAll" class="text-[11px] font-bold text-slate-500 hover:underline">None</button>
+        </div>
+      </div>
+
+      <label class="flex items-center justify-between p-2.5 rounded-xl border border-slate-200 cursor-pointer hover:bg-slate-50 transition">
+        <div class="flex items-center gap-2.5">
+          <input type="checkbox" id="chkDrawerTodosOnly" ${ui.showTodosOnly ? 'checked' : ''} class="w-4 h-4 rounded text-indigo-600 focus:ring-indigo-500" />
+          <span class="text-xs font-bold text-slate-900">Pending To-Dos Only</span>
+        </div>
+        <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800">${pendingTodos.length}</span>
+      </label>
+
+      <div class="space-y-1.5 ${ui.showTodosOnly ? 'opacity-50' : ''}">
+        ${permitted.map(m => {
+          const acc = getModuleAccent(m.key);
+          const checked = activeKeys.includes(m.key);
+          return `
+            <label class="flex items-center justify-between p-2.5 rounded-xl border cursor-pointer transition"
+              style="border-color:${checked ? acc.border : ''};background:${checked ? acc.bg : ''}">
+              <div class="flex items-center gap-2.5 min-w-0">
+                <input type="checkbox" data-drawer-layer="${esc(m.key)}" ${checked ? 'checked' : ''} class="w-4 h-4 rounded text-indigo-600 focus:ring-indigo-500 shrink-0" />
+                <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background:${acc.dot}"></span>
+                <span class="text-xs font-bold text-slate-900 truncate">${esc(m.label)}</span>
+              </div>
+              <span class="text-[10px] font-semibold" style="color:${acc.text}">${esc(acc.label)}</span>
+            </label>
+          `;
+        }).join('')}
+      </div>
+    </div>
+
+    <hr class="feed-divider" />
+
+    <!-- Quick Display Controls -->
+    <div class="space-y-3">
+      <div class="text-xs font-extrabold uppercase tracking-wider text-slate-500">Display &amp; Readability</div>
+
+      <div class="flex items-center justify-between p-2.5 rounded-xl border border-slate-200">
+        <span class="text-xs font-bold text-slate-900">Theme</span>
+        <div class="inline-flex bg-slate-100 p-0.5 rounded-lg">
+          <button type="button" data-drawer-theme="light" class="px-2.5 py-1 rounded-md text-[11px] font-bold ${prefs.theme === 'light' ? 'bg-white text-indigo-700 shadow-xs' : 'text-slate-500'}">Light</button>
+          <button type="button" data-drawer-theme="dark" class="px-2.5 py-1 rounded-md text-[11px] font-bold ${prefs.theme === 'dark' ? 'bg-indigo-600 text-white shadow-xs' : 'text-slate-500'}">Dark</button>
+        </div>
+      </div>
+
+      <div class="flex items-center justify-between p-2.5 rounded-xl border border-slate-200">
+        <div>
+          <div class="text-xs font-bold text-slate-900">Font Size</div>
+          <div class="text-[10px] text-slate-500">${prefs.fontScale}%</div>
+        </div>
+        <div class="flex items-center gap-1">
+          <button type="button" id="btnDrawerFontDec" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-xs font-extrabold text-slate-800">A−</button>
+          <button type="button" id="btnDrawerFontReset" class="px-2 py-1 rounded-lg border border-slate-200 text-[10px] font-bold text-slate-600">100%</button>
+          <button type="button" id="btnDrawerFontInc" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-xs font-extrabold text-slate-800">A+</button>
+        </div>
+      </div>
+
+      <button type="button" id="btnDrawerOpenAccents" class="w-full py-2.5 px-3 rounded-xl border border-slate-200 hover:bg-slate-50 text-xs font-bold text-slate-800 flex items-center justify-between transition">
+        <span class="flex items-center gap-2"><i data-lucide="palette" class="w-4 h-4 text-indigo-600"></i>Customize Accent Colors</span>
+        <i data-lucide="chevron-right" class="w-4 h-4 text-slate-400"></i>
+      </button>
+    </div>
+  `;
+
+  document.getElementById('btnFilterSelectAll')?.addEventListener('click', () => {
+    ui.showTodosOnly = false;
+    ui.selectedLayers = null;
+    renderFilterDrawerContent(); renderApp();
+  });
+  document.getElementById('btnFilterClearAll')?.addEventListener('click', () => {
+    ui.showTodosOnly = false;
+    ui.selectedLayers = [];
+    renderFilterDrawerContent(); renderApp();
+  });
+  document.getElementById('chkDrawerTodosOnly')?.addEventListener('change', e => {
+    ui.showTodosOnly = e.target.checked;
+    renderFilterDrawerContent(); renderApp();
+  });
+  body.querySelectorAll('[data-drawer-layer]').forEach(chk => {
+    chk.addEventListener('change', () => {
+      ui.showTodosOnly = false;
+      const key = chk.getAttribute('data-drawer-layer');
+      let cur = new Set(getActiveLayerKeys());
+      if (chk.checked) cur.add(key); else cur.delete(key);
+      const allKeys = permitted.map(m => m.key);
+      ui.selectedLayers = cur.size === allKeys.length ? null : Array.from(cur);
+      renderFilterDrawerContent(); renderApp();
+    });
+  });
+  body.querySelectorAll('[data-drawer-theme]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      prefs.theme = btn.getAttribute('data-drawer-theme');
+      savePrefs(); applyDisplayPrefs(); renderFilterDrawerContent(); renderApp();
+    });
+  });
+  document.getElementById('btnDrawerFontDec')?.addEventListener('click', () => {
+    prefs.fontScale = Math.max(85, prefs.fontScale - 5);
+    savePrefs(); applyDisplayPrefs(); renderFilterDrawerContent();
+  });
+  document.getElementById('btnDrawerFontInc')?.addEventListener('click', () => {
+    prefs.fontScale = Math.min(130, prefs.fontScale + 5);
+    savePrefs(); applyDisplayPrefs(); renderFilterDrawerContent();
+  });
+  document.getElementById('btnDrawerFontReset')?.addEventListener('click', () => {
+    prefs.fontScale = 100;
+    savePrefs(); applyDisplayPrefs(); renderFilterDrawerContent();
+  });
+  document.getElementById('btnDrawerOpenAccents')?.addEventListener('click', () => {
+    closeFilterDrawer();
+    openDisplaySettingsModal();
+  });
+  lucide.createIcons();
+}
+
+function openFilterDrawer() {
+  renderFilterDrawerContent();
+  document.getElementById('filterDrawerOverlay').classList.remove('hidden');
+}
+
+function closeFilterDrawer() {
+  document.getElementById('filterDrawerOverlay').classList.add('hidden');
 }
 
 function getGasUrl() {
@@ -820,10 +1203,8 @@ function getEventsForDate(iso) {
     });
   });
 
-  if (ui.calLayer !== 'all' && ui.calLayer !== 'todos') {
-    return items.filter(i => i.module === ui.calLayer);
-  }
-  return items;
+  const activeKeys = getActiveLayerKeys();
+  return items.filter(i => activeKeys.includes(i.module));
 }
 
 function matchesBlwCat(h) {
@@ -851,42 +1232,44 @@ function getAllPendingTodos() {
 // ==================== RENDER: UNIFIED CALENDAR ====================
 function renderCalendarView(root) {
   const permitted = getPermittedModules();
+  const activeKeys = getActiveLayerKeys();
   const pendingTodos = getAllPendingTodos();
-
-  const layerPills = [
-    { key: 'all', label: 'All Layers' },
-    { key: 'todos', label: `Pending To-Dos (${pendingTodos.length})` },
-    ...permitted.map(m => ({ key: m.key, label: m.label }))
-  ];
+  const isFiltered = ui.showTodosOnly || activeKeys.length !== permitted.length;
 
   const monthNames = ['January','February','March','April','May','June','July','August','September','October','November','December'];
 
+  const accBlw = getModuleAccent('blw_calendar');
+  const accMtg = getModuleAccent('meetings');
+  const accProt = getModuleAccent('protocol');
+  const accStaff = getModuleAccent('staff');
+  const accNitya = getModuleAccent('nitya');
+
   let html = `
-    <!-- View Toggle + Quick Jumps -->
-    <div class="flex items-center justify-between gap-2 bg-white p-2 rounded-2xl border border-slate-200 shadow-xs">
+    <!-- View Toggle + Quick Jumps + Slide-out Filter Toolbar Trigger -->
+    <div class="flex items-center justify-between gap-1.5 bg-white p-2 rounded-2xl border border-slate-200 shadow-xs flex-wrap">
       <div class="inline-flex bg-slate-100 p-1 rounded-xl">
-        <button type="button" id="btnCalMonth" class="px-3 py-1.5 rounded-lg text-xs font-bold transition ${ui.calMode === 'month' ? 'bg-white text-indigo-700 shadow-xs' : 'text-slate-600'}">Month Grid</button>
-        <button type="button" id="btnCalAgenda" class="px-3 py-1.5 rounded-lg text-xs font-bold transition ${ui.calMode === 'agenda' ? 'bg-white text-indigo-700 shadow-xs' : 'text-slate-600'}">Agenda Feed</button>
+        <button type="button" id="btnCalMonth" class="px-2.5 py-1.5 rounded-lg text-xs font-bold transition ${!ui.showTodosOnly && ui.calMode === 'month' ? 'bg-white text-indigo-700 shadow-xs' : 'text-slate-600'}">Month</button>
+        <button type="button" id="btnCalAgenda" class="px-2.5 py-1.5 rounded-lg text-xs font-bold transition ${!ui.showTodosOnly && ui.calMode === 'agenda' ? 'bg-white text-indigo-700 shadow-xs' : 'text-slate-600'}">Agenda</button>
       </div>
       <div class="flex items-center gap-1.5">
         <button type="button" id="btnJumpToday" class="px-2.5 py-1.5 rounded-lg bg-indigo-50 text-indigo-700 text-xs font-bold">Today</button>
         <button type="button" id="btnJump2027" class="px-2.5 py-1.5 rounded-lg bg-emerald-50 text-emerald-700 text-xs font-bold">2027</button>
-      </div>
-    </div>
-
-    <!-- Role-Scoped Layer Filter Pills -->
-    <div class="flex gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
-      ${layerPills.map(p => `
-        <button type="button" data-layer="${esc(p.key)}"
-          class="shrink-0 px-3 py-1.5 rounded-full text-xs font-semibold border transition ${ui.calLayer === p.key ? 'bg-slate-900 text-white border-slate-900' : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-100'}">
-          ${esc(p.label)}
+        <button type="button" id="btnOpenFilterDrawer"
+          class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-bold border transition ${isFiltered ? 'bg-indigo-600 text-white border-indigo-600' : 'bg-slate-100 text-slate-700 border-slate-200 hover:bg-slate-200'}">
+          <i data-lucide="sliders-horizontal" class="w-3.5 h-3.5"></i>
+          <span>Filters${ui.showTodosOnly ? ' • To-Dos' : (activeKeys.length !== permitted.length ? ` (${activeKeys.length}/${permitted.length})` : '')}</span>
         </button>
-      `).join('')}
+      </div>
     </div>
   `;
 
-  if (ui.calLayer === 'todos') {
-    html += renderPendingTodosSection(pendingTodos);
+  if (ui.showTodosOnly) {
+    html += `
+      <div class="flex items-center justify-between px-1">
+        <span class="text-xs font-extrabold uppercase tracking-wider text-slate-500">Pending To-Dos (${pendingTodos.length})</span>
+        <button type="button" id="btnExitTodosOnly" class="text-xs font-bold text-indigo-600 hover:underline">Back to Calendar</button>
+      </div>
+    ` + renderPendingTodosSection(pendingTodos);
   } else if (ui.calMode === 'month') {
     const firstDay = new Date(ui.calYear, ui.calMonth, 1).getDay();
     const daysInMonth = new Date(ui.calYear, ui.calMonth + 1, 0).getDate();
@@ -914,12 +1297,12 @@ function renderCalendarView(root) {
         <button type="button" data-cal-day="${iso}" class="cal-cell rounded-xl p-1 flex flex-col items-center justify-between transition ${bgCls}">
           <span class="text-xs font-bold leading-none mt-0.5">${d}</span>
           <div class="flex items-center justify-center gap-0.5 flex-wrap mt-1">
-            ${hasGH ? `<span class="w-1.5 h-1.5 rounded-full ${isSelected ? 'bg-white' : 'bg-rose-500'}"></span>` : ''}
-            ${hasRH ? `<span class="w-1.5 h-1.5 rounded-full ${isSelected ? 'bg-emerald-200' : 'bg-emerald-500'}"></span>` : ''}
-            ${hasMtg ? `<span class="w-1.5 h-1.5 rounded-full ${isSelected ? 'bg-amber-200' : 'bg-indigo-600'}"></span>` : ''}
-            ${hasProt ? `<span class="w-1.5 h-1.5 rounded-full ${isSelected ? 'bg-violet-200' : 'bg-violet-600'}"></span>` : ''}
-            ${hasStaff ? `<span class="w-1.5 h-1.5 rounded-full ${isSelected ? 'bg-yellow-200' : 'bg-amber-500'}"></span>` : ''}
-            ${hasNitya ? `<span class="w-1.5 h-1.5 rounded-full ${isSelected ? 'bg-pink-200' : 'bg-pink-500'}"></span>` : ''}
+            ${hasGH ? `<span class="w-1.5 h-1.5 rounded-full" style="background:${isSelected ? '#ffffff' : '#e11d48'}"></span>` : ''}
+            ${hasRH ? `<span class="w-1.5 h-1.5 rounded-full" style="background:${isSelected ? '#a7f3d0' : accBlw.dot}"></span>` : ''}
+            ${hasMtg ? `<span class="w-1.5 h-1.5 rounded-full" style="background:${isSelected ? '#fde68a' : accMtg.dot}"></span>` : ''}
+            ${hasProt ? `<span class="w-1.5 h-1.5 rounded-full" style="background:${isSelected ? '#bfdbfe' : accProt.dot}"></span>` : ''}
+            ${hasStaff ? `<span class="w-1.5 h-1.5 rounded-full" style="background:${isSelected ? '#fecdd3' : accStaff.dot}"></span>` : ''}
+            ${hasNitya ? `<span class="w-1.5 h-1.5 rounded-full" style="background:${isSelected ? '#fbcfe8' : accNitya.dot}"></span>` : ''}
           </div>
         </button>
       `;
@@ -960,11 +1343,11 @@ function renderCalendarView(root) {
           </div>
           <div class="grid grid-cols-7 gap-1">${cells}</div>
           <div class="flex flex-wrap items-center gap-2.5 mt-3 pt-2 border-t border-slate-100 text-[10px] text-slate-500">
-            ${canView('blw_calendar') ? `<span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-rose-500"></span>GH</span><span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-emerald-500"></span>RH</span>` : ''}
-            ${canView('meetings') ? `<span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-indigo-600"></span>GM</span>` : ''}
-            ${canView('protocol') ? `<span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-violet-600"></span>Protocol</span>` : ''}
-            ${canView('staff') ? `<span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-amber-500"></span>Staff</span>` : ''}
-            ${canView('nitya') ? `<span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-pink-500"></span>Nitya</span>` : ''}
+            ${canView('blw_calendar') ? `<span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full" style="background:#e11d48"></span>GH</span><span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full" style="background:${accBlw.dot}"></span>RH</span>` : ''}
+            ${canView('meetings') ? `<span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full" style="background:${accMtg.dot}"></span>GM</span>` : ''}
+            ${canView('protocol') ? `<span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full" style="background:${accProt.dot}"></span>Protocol</span>` : ''}
+            ${canView('staff') ? `<span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full" style="background:${accStaff.dot}"></span>Leave/Staff</span>` : ''}
+            ${canView('nitya') ? `<span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full" style="background:${accNitya.dot}"></span>Nitya</span>` : ''}
           </div>
         `}
       </div>
@@ -986,8 +1369,10 @@ function renderCalendarView(root) {
   root.innerHTML = html;
 
   // Bind Calendar Events
-  document.getElementById('btnCalMonth')?.addEventListener('click', () => { ui.calMode = 'month'; renderApp(); });
-  document.getElementById('btnCalAgenda')?.addEventListener('click', () => { ui.calMode = 'agenda'; renderApp(); });
+  document.getElementById('btnCalMonth')?.addEventListener('click', () => { ui.showTodosOnly = false; ui.calMode = 'month'; renderApp(); });
+  document.getElementById('btnCalAgenda')?.addEventListener('click', () => { ui.showTodosOnly = false; ui.calMode = 'agenda'; renderApp(); });
+  document.getElementById('btnOpenFilterDrawer')?.addEventListener('click', openFilterDrawer);
+  document.getElementById('btnExitTodosOnly')?.addEventListener('click', () => { ui.showTodosOnly = false; renderApp(); });
   document.getElementById('btnJumpToday')?.addEventListener('click', () => {
     const now = new Date();
     ui.calYear = now.getFullYear(); ui.calMonth = now.getMonth(); ui.selectedDate = getTodayIso(); renderApp();
@@ -1022,8 +1407,16 @@ function renderCalendarView(root) {
     ui.calYear = Number(p[0]); ui.calMonth = Number(p[1]) - 1;
     renderApp();
   });
-  root.querySelectorAll('[data-layer]').forEach(btn => {
-    btn.addEventListener('click', () => { ui.calLayer = btn.getAttribute('data-layer'); renderApp(); });
+  root.querySelectorAll('[data-open-todos]').forEach(btn => {
+    btn.addEventListener('click', () => { ui.showTodosOnly = true; renderApp(); });
+  });
+  root.querySelectorAll('[data-toggle-section]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const secKey = btn.getAttribute('data-toggle-section');
+      prefs.foldedSections[secKey] = !prefs.foldedSections[secKey];
+      savePrefs();
+      renderApp();
+    });
   });
   root.querySelectorAll('[data-cal-day]').forEach(btn => {
     btn.addEventListener('click', () => { ui.selectedDate = btn.getAttribute('data-cal-day'); renderApp(); });
@@ -1036,80 +1429,112 @@ function renderDayEventCards(events) {
   if (!events.length) {
     return `<div class="bg-white rounded-2xl border border-dashed border-slate-300 p-5 text-center text-xs text-slate-500">Nothing scheduled on this date for the selected layers.</div>`;
   }
-  const holidays = events.filter(e => e.module === 'blw_calendar');
-  const staffOut = events.filter(e => e.module === 'staff');
-  const others = events
-    .filter(e => e.module !== 'blw_calendar' && e.module !== 'staff')
-    .sort((a, b) => {
-      const tDiff = parseTimeMinutes(a.time) - parseTimeMinutes(b.time);
-      if (tDiff !== 0) return tDiff;
-      return String(a.title || '').localeCompare(String(b.title || ''));
-    });
 
-  let out = '';
-  // Holiday banners
-  holidays.forEach(h => {
-    const isGH = h.type === 'GH';
-    out += `
-      <div class="rounded-2xl p-3 border ${isGH ? 'bg-rose-50 border-rose-200' : 'bg-emerald-50 border-emerald-200'} flex items-center justify-between gap-2">
-        <div class="min-w-0">
-          <div class="flex items-center gap-1.5">
-            <span class="px-2 py-0.5 rounded-md text-[10px] font-extrabold ${isGH ? 'bg-rose-600 text-white' : 'bg-emerald-600 text-white'}">${esc(h.type)}</span>
-            <span class="text-xs font-bold text-slate-900 truncate">${esc(h.title)}</span>
-          </div>
-          ${h.raw.notes ? `<p class="text-[11px] text-slate-600 mt-0.5">${esc(h.raw.notes)}</p>` : ''}
-        </div>
-        <div class="flex gap-1 shrink-0 text-[9px] font-bold">
-          ${h.raw.office ? '<span class="px-1.5 py-0.5 rounded bg-white/80 text-slate-700">Off</span>' : ''}
-          ${h.raw.workshop ? '<span class="px-1.5 py-0.5 rounded bg-white/80 text-slate-700">Wks</span>' : ''}
-          ${h.raw.line ? '<span class="px-1.5 py-0.5 rounded bg-white/80 text-slate-700">Line</span>' : ''}
-        </div>
-      </div>
-    `;
+  const sortByTime = arr => [...arr].sort((a, b) => {
+    const tDiff = parseTimeMinutes(a.time) - parseTimeMinutes(b.time);
+    if (tDiff !== 0) return tDiff;
+    return String(a.title || '').localeCompare(String(b.title || ''));
   });
 
-  // Compact Staff Out Banner
-  if (staffOut.length) {
-    out += `
-      <div class="bg-amber-50 border border-amber-200 rounded-2xl p-3">
-        <div class="text-[10px] font-extrabold uppercase tracking-wider text-amber-800 mb-1.5">Staff Leave / On-Duty (${staffOut.length})</div>
-        <div class="space-y-1.5">
-          ${staffOut.map(s => `
-            <div class="flex items-center justify-between text-xs bg-white/80 rounded-xl px-2.5 py-1.5">
-              <div><span class="font-bold text-slate-900">${esc(s.raw.staffName)}</span> <span class="text-slate-500 text-[11px]">• ${esc(s.raw.designation)}</span></div>
-              <span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${s.raw.category === 'Leave' ? 'bg-amber-100 text-amber-800' : 'bg-sky-100 text-sky-800'}">${esc(s.raw.category)}</span>
-            </div>
-          `).join('')}
-        </div>
-      </div>
-    `;
-  }
-
-  // Event cards with Readiness Checklist badges
-  others.forEach(ev => {
-    const colorMap = { meetings: 'indigo', protocol: 'violet', nitya: 'pink' };
-    const col = colorMap[ev.module] || 'slate';
-    const badge = renderReadinessBadge(ev.module, ev.id, ev.date);
-    out += `
-      <button type="button" data-open-event="${esc(ev.module)}::${esc(ev.id)}"
-        class="w-full text-left bg-white rounded-2xl border border-slate-200 p-3.5 shadow-xs hover:border-${col}-300 active:scale-[0.995] transition">
-        <div class="flex items-start justify-between gap-2">
-          <div class="min-w-0">
-            <div class="flex items-center gap-1.5 flex-wrap mb-1">
-              <span class="px-2 py-0.5 rounded-md text-[10px] font-bold bg-${col}-100 text-${col}-700">${esc(ev.type)}</span>
-              ${ev.time ? `<span class="text-[11px] font-semibold text-slate-500">${esc(fmtTime(ev.time))}</span>` : ''}
-              ${badge}
-            </div>
-            <div class="text-sm font-bold text-slate-900">${esc(ev.title)}</div>
-            <div class="text-xs text-slate-500 mt-0.5">${esc(ev.subtitle)}</div>
-          </div>
-          <i data-lucide="chevron-right" class="w-4 h-4 text-slate-400 shrink-0 mt-1"></i>
-        </div>
-      </button>
-    `;
+  const sectionDefs = [
+    { key: 'blw_calendar', label: 'BLW Holidays', icon: 'calendar-days' },
+    { key: 'meetings',     label: 'GM Meetings & Events', icon: 'users' },
+    { key: 'protocol',     label: 'Protocol Duties', icon: 'shield-check' },
+    { key: 'staff',        label: 'Staff Leave & On-Duty', icon: 'user-check' },
+    { key: 'nitya',        label: 'Nitya • School & Homework', icon: 'backpack' }
+  ];
+  // Append any custom modules that have items
+  const coreKeys = new Set(sectionDefs.map(s => s.key));
+  state.modules.filter(m => m.active && !coreKeys.has(m.key)).forEach(m => {
+    sectionDefs.push({ key: m.key, label: m.label, icon: m.icon || 'folder' });
   });
 
-  return out;
+  const renderedSections = [];
+
+  sectionDefs.forEach(sec => {
+    const items = sortByTime(events.filter(e => e.module === sec.key));
+    if (!items.length) return;
+    const acc = getModuleAccent(sec.key);
+    const isFolded = !!prefs.foldedSections[sec.key];
+
+    let bodyHtml = '';
+    if (!isFolded) {
+      if (sec.key === 'blw_calendar') {
+        bodyHtml = items.map(h => {
+          const isGH = h.type === 'GH';
+          const badgeBg = isGH ? '#e11d48' : acc.dot;
+          return `
+            <div class="rounded-2xl p-3 border flex items-center justify-between gap-2"
+              style="background:${acc.bg};border-color:${acc.border};border-left:4px solid ${badgeBg}">
+              <div class="min-w-0">
+                <div class="flex items-center gap-1.5">
+                  <span class="px-2 py-0.5 rounded-md text-[10px] font-extrabold text-white" style="background:${badgeBg}">${esc(h.type)}</span>
+                  <span class="text-xs font-bold text-slate-900 truncate">${esc(h.title)}</span>
+                </div>
+                ${h.raw.notes ? `<p class="text-[11px] text-slate-600 mt-0.5">${esc(h.raw.notes)}</p>` : ''}
+              </div>
+              <div class="flex gap-1 shrink-0 text-[9px] font-bold">
+                ${h.raw.office ? '<span class="px-1.5 py-0.5 rounded bg-white/80 text-slate-700">Off</span>' : ''}
+                ${h.raw.workshop ? '<span class="px-1.5 py-0.5 rounded bg-white/80 text-slate-700">Wks</span>' : ''}
+                ${h.raw.line ? '<span class="px-1.5 py-0.5 rounded bg-white/80 text-slate-700">Line</span>' : ''}
+              </div>
+            </div>
+          `;
+        }).join('');
+      } else if (sec.key === 'staff') {
+        bodyHtml = items.map(s => `
+          <div class="rounded-2xl p-3 border flex items-center justify-between gap-2"
+            style="background:${acc.bg};border-color:${acc.border};border-left:4px solid ${acc.dot}">
+            <div class="min-w-0">
+              <div class="text-xs font-extrabold text-slate-900">${esc(s.raw.staffName)}</div>
+              <div class="text-[11px] text-slate-600 truncate">${esc(s.raw.designation)}${s.raw.subtype ? ' • ' + esc(s.raw.subtype) : ''}</div>
+            </div>
+            <span class="px-2 py-0.5 rounded-full text-[10px] font-bold shrink-0"
+              style="background:${acc.dot};color:#ffffff">${esc(s.raw.category)}</span>
+          </div>
+        `).join('');
+      } else {
+        bodyHtml = items.map(ev => {
+          const badge = renderReadinessBadge(ev.module, ev.id, ev.date);
+          return `
+            <button type="button" data-open-event="${esc(ev.module)}::${esc(ev.id)}"
+              class="w-full text-left rounded-2xl border p-3.5 shadow-xs active:scale-[0.995] transition"
+              style="background:${acc.bg};border-color:${acc.border};border-left:4px solid ${acc.dot}">
+              <div class="flex items-start justify-between gap-2">
+                <div class="min-w-0">
+                  <div class="flex items-center gap-1.5 flex-wrap mb-1">
+                    <span class="px-2 py-0.5 rounded-md text-[10px] font-bold text-white" style="background:${acc.dot}">${esc(ev.type)}</span>
+                    ${ev.time ? `<span class="text-[11px] font-bold" style="color:${acc.text}">${esc(fmtTime(ev.time))}</span>` : ''}
+                    ${badge}
+                  </div>
+                  <div class="text-sm font-bold text-slate-900">${esc(ev.title)}</div>
+                  <div class="text-xs text-slate-600 mt-0.5">${esc(ev.subtitle)}</div>
+                </div>
+                <i data-lucide="chevron-right" class="w-4 h-4 text-slate-400 shrink-0 mt-1"></i>
+              </div>
+            </button>
+          `;
+        }).join('');
+      }
+    }
+
+    renderedSections.push(`
+      <section class="space-y-2">
+        <button type="button" data-toggle-section="${esc(sec.key)}"
+          class="w-full flex items-center justify-between px-1.5 py-1 rounded-xl hover:bg-slate-100/80 transition">
+          <div class="flex items-center gap-2 min-w-0">
+            <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background:${acc.dot}"></span>
+            <span class="text-[11px] font-extrabold uppercase tracking-wider" style="color:${acc.text}">${esc(sec.label)}</span>
+            <span class="px-1.5 py-0.5 rounded-full text-[10px] font-bold" style="background:${acc.bg};color:${acc.text};border:1px solid ${acc.border}">${items.length}</span>
+          </div>
+          <i data-lucide="${isFolded ? 'chevron-down' : 'chevron-up'}" class="w-4 h-4 text-slate-400 shrink-0"></i>
+        </button>
+        ${isFolded ? '' : `<div class="space-y-2">${bodyHtml}</div>`}
+      </section>
+    `);
+  });
+
+  return renderedSections.join('<hr class="feed-divider" />');
 }
 
 function renderPendingTodosSection(todos) {
@@ -1151,7 +1576,7 @@ function renderAgendaFeed(pendingTodos) {
     html += `
       <div class="bg-amber-50 border border-amber-200 rounded-2xl p-3 flex items-center justify-between">
         <div class="text-xs font-bold text-amber-900">${pendingTodos.length} pending readiness task${pendingTodos.length === 1 ? '' : 's'} / homework</div>
-        <button type="button" data-layer="todos" class="px-2.5 py-1 rounded-lg bg-amber-600 text-white text-[11px] font-bold">View All</button>
+        <button type="button" data-open-todos="1" class="px-2.5 py-1 rounded-lg bg-amber-600 text-white text-[11px] font-bold">View All</button>
       </div>
     `;
   }
@@ -1172,6 +1597,7 @@ function renderAgendaFeed(pendingTodos) {
 
 // ==================== RENDER: STAFF LEAVE & DUTY ====================
 function renderStaffView(root) {
+  const accStaff = getModuleAccent('staff');
   const outToday = state.staff.filter(s => isDateInRange(TODAY_ISO, s.dateFrom, s.dateTo));
   const q = ui.staffSearch.toLowerCase();
   const filtered = state.staff.filter(s => {
@@ -1209,7 +1635,7 @@ function renderStaffView(root) {
 
     <div class="space-y-2.5">
       ${filtered.length ? filtered.map(s => `
-        <div class="bg-white rounded-2xl border border-slate-200 p-3.5 shadow-xs space-y-1.5">
+        <div class="rounded-2xl border p-3.5 shadow-xs space-y-1.5" style="background:${accStaff.bg};border-color:${accStaff.border};border-left:4px solid ${accStaff.dot}">
           <div class="flex items-start justify-between gap-2">
             <div>
               <div class="text-sm font-extrabold text-slate-900">${esc(s.staffName)}</div>
@@ -1236,6 +1662,7 @@ function renderStaffView(root) {
 
 // ==================== RENDER: GM MEETINGS ====================
 function renderMeetingsView(root) {
+  const accMtg = getModuleAccent('meetings');
   root.innerHTML = `
     <div class="bg-indigo-50 border border-indigo-200 rounded-2xl p-3 flex items-center justify-between">
       <div>
@@ -1247,7 +1674,8 @@ function renderMeetingsView(root) {
     <div class="space-y-2.5">
       ${state.meetings.length ? [...state.meetings].sort((a,b) => compareByDateTime(a.date, a.startTime, b.date, b.startTime)).map(m => `
         <button type="button" data-open-event="meetings::${esc(m.id)}"
-          class="w-full text-left bg-white rounded-2xl border border-slate-200 p-3.5 shadow-xs hover:border-indigo-300 transition">
+          class="w-full text-left rounded-2xl border p-3.5 shadow-xs transition"
+          style="background:${accMtg.bg};border-color:${accMtg.border};border-left:4px solid ${accMtg.dot}">
           <div class="flex items-center justify-between gap-2 mb-1">
             <div class="flex items-center gap-1.5 flex-wrap">
               <span class="px-2 py-0.5 rounded-md text-[10px] font-bold bg-indigo-100 text-indigo-700">${esc(m.type || 'Meeting')}</span>
@@ -1272,6 +1700,7 @@ function renderMeetingsView(root) {
 
 // ==================== RENDER: PROTOCOL & LINKED ROOMS ====================
 function renderProtocolView(root) {
+  const accProt = getModuleAccent('protocol');
   root.innerHTML = `
     <div class="flex bg-white p-1 rounded-xl border border-slate-200">
       <button type="button" id="btnProtReq" class="flex-1 py-2 rounded-lg text-xs font-bold ${ui.protocolSub === 'requests' ? 'bg-violet-600 text-white' : 'text-slate-600'}">Protocol Duties (${state.protocol.length})</button>
@@ -1281,7 +1710,8 @@ function renderProtocolView(root) {
       <div class="space-y-2.5">
         ${state.protocol.length ? [...state.protocol].sort((a,b) => compareByDateTime(a.eventDate, a.startTime, b.eventDate, b.startTime)).map(p => `
           <button type="button" data-open-event="protocol::${esc(p.id)}"
-            class="w-full text-left bg-white rounded-2xl border border-slate-200 p-3.5 shadow-xs hover:border-violet-300 transition">
+            class="w-full text-left rounded-2xl border p-3.5 shadow-xs transition"
+            style="background:${accProt.bg};border-color:${accProt.border};border-left:4px solid ${accProt.dot}">
             <div class="flex items-center justify-between gap-2 mb-1">
               <div class="flex items-center gap-1.5 flex-wrap">
                 <span class="px-2 py-0.5 rounded-md text-[10px] font-bold bg-violet-100 text-violet-700">${esc(p.category || 'Protocol')}</span>
@@ -2367,12 +2797,22 @@ function initPwa() {
 
 document.addEventListener('DOMContentLoaded', () => {
   loadLocalState();
+  loadPrefs();
+  applyDisplayPrefs();
   try { ui.calFolded = localStorage.getItem(CAL_FOLDED_KEY) === '1'; } catch (e) {}
   initPwa();
   document.getElementById('loginForm').addEventListener('submit', handleLogin);
   document.getElementById('btnSignOut').addEventListener('click', signOut);
   document.getElementById('btnSyncNow').addEventListener('click', () => syncFromGas(true));
-  document.getElementById('btnInstallPwa').addEventListener('click', openPwaInstallModal);
+  document.getElementById('btnInstallPwa').addEventListener('click', () => { closeFilterDrawer(); openPwaInstallModal(); });
+  document.getElementById('btnThemeToggle').addEventListener('click', () => {
+    prefs.theme = prefs.theme === 'dark' ? 'light' : 'dark';
+    savePrefs(); applyDisplayPrefs(); if (currentUser) renderApp(); else lucide.createIcons();
+  });
+  document.getElementById('btnDisplaySettings').addEventListener('click', openDisplaySettingsModal);
+  document.getElementById('btnCloseFilterDrawer').addEventListener('click', closeFilterDrawer);
+  document.getElementById('btnDrawerDone').addEventListener('click', closeFilterDrawer);
+  document.getElementById('filterDrawerOverlay').addEventListener('click', e => { if (e.target.id === 'filterDrawerOverlay') closeFilterDrawer(); });
   document.getElementById('btnQuickAdd').addEventListener('click', () => openAddRecordModal(activeView));
   document.getElementById('btnCloseModal').addEventListener('click', closeModal);
   document.getElementById('modalOverlay').addEventListener('click', e => { if (e.target.id === 'modalOverlay') closeModal(); });
