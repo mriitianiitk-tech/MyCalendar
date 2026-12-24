@@ -29,6 +29,12 @@
     @keyframes slideLeft { from { transform: translateX(100%); } to { transform: translateX(0); } }
     .cal-cell { min-height: 46px; }
     .feed-divider { border: 0; border-top: 1px solid #cbd5e1; margin: 0.75rem 0; }
+    .card-focus-pulse { animation: focusPulse 2.4s ease-out; }
+    @keyframes focusPulse {
+      0% { box-shadow: 0 0 0 0 rgba(79, 70, 229, 0.7); transform: scale(1.01); }
+      35% { box-shadow: 0 0 0 8px rgba(79, 70, 229, 0.25); transform: scale(1.01); }
+      100% { box-shadow: 0 0 0 0 rgba(79, 70, 229, 0); transform: scale(1); }
+    }
 
     /* Dark Mode Theme Overrides */
     html.dark body { background: #020617; color: #f1f5f9; }
@@ -127,6 +133,11 @@
           class="p-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 transition">
           <i data-lucide="moon" class="w-4 h-4"></i>
         </button>
+        <button id="btnRemindersQuick" type="button" title="Reminders & Notifications"
+          class="relative p-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 transition">
+          <i data-lucide="bell" class="w-4 h-4"></i>
+          <span id="headerBellDot" class="hidden absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-amber-500"></span>
+        </button>
         <button id="btnDisplaySettings" type="button" title="Display, Font Size & Accent Colors"
           class="p-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 transition">
           <i data-lucide="palette" class="w-4 h-4"></i>
@@ -150,6 +161,9 @@
       <span id="syncModeBadge" class="text-[10px] font-bold uppercase tracking-wide"></span>
     </div>
   </header>
+
+  <!-- Upcoming Alerts Banner -->
+  <div id="upcomingAlertsBanner" class="hidden px-3.5 pt-2.5"></div>
 
   <!-- Main Scrollable View Container -->
   <main id="mainContent" class="flex-1 px-3.5 pt-3 safe-bottom space-y-3.5"></main>
@@ -210,6 +224,16 @@ const GAS_URL_KEY = 'blw_command_hub_gas_url';
 const SESSION_KEY = 'blw_command_hub_session';
 const CAL_FOLDED_KEY = 'blw_command_hub_cal_folded';
 const PREFS_KEY = 'blw_command_hub_prefs_v1';
+const REMINDERS_KEY = 'blw_command_hub_reminders_v1';
+let reminderTimerId = null;
+let reminders = {
+  enabled: false,
+  autoAllToday: true,
+  defaultLeadMins: 30,
+  items: {}, // key "module::id" => { leadMins: 30, firedDate: '' }
+  firedAuto: {}, // key "module::id::YYYY-MM-DD" => true
+  dismissedBanner: {} // key "module::id::YYYY-MM-DD" => true
+};
 
 const ACCENT_PALETTE = {
   rose:    { label: 'Red',    dot: '#e11d48', lightBg: '#fff1f2', lightBorder: '#fecdd3', lightText: '#9f1239', darkBg: 'rgba(225,29,72,0.16)',  darkBorder: 'rgba(251,113,133,0.45)', darkText: '#fda4af' },
@@ -229,7 +253,9 @@ const DEFAULT_ACCENTS = {
   protocol: 'blue',
   meetings: 'amber',
   nitya: 'pink',
-  blw_calendar: 'emerald'
+  blw_calendar: 'emerald',
+  my_meetings: 'teal',
+  nitya_holidays: 'orange'
 };
 
 let prefs = {
@@ -246,6 +272,11 @@ const CORE_MODULES = [
   { key: 'protocol', label: 'Protocol', sheetName: 'Protocol Requests', icon: 'shield-check', active: true, color: 'violet', desc: 'Darshan protocols, VIP itineraries, and linked OGH/ORH rooms' },
   { key: 'blw_calendar', label: 'BLW Holidays', sheetName: 'BLW Calendar', icon: 'calendar-days', active: true, color: 'emerald', desc: 'Official BLW Gazetted & Restricted Holidays (Office, Workshop, Line Staff)' },
   { key: 'nitya', label: 'Nitya', sheetName: 'Nitya', icon: 'backpack', active: true, color: 'pink', desc: 'Nitya school events, exams, PTMs, and pending homework' }
+];
+
+const STARTER_CUSTOM_MODULES = [
+  { key: 'my_meetings', label: 'My Meetings', sheetName: 'My Meetings', icon: 'briefcase', active: true, color: 'teal', desc: "Secy to GM / personal official meetings and invitations separate from GM's schedule" },
+  { key: 'nitya_holidays', label: 'Nitya School Holidays', sheetName: 'Nitya School Holidays', icon: 'sun', active: true, color: 'orange', desc: "Dedicated calendar layer for Nitya's school holidays and vacations" }
 ];
 
 const CHECKLIST_PRESETS = {
@@ -359,18 +390,70 @@ const DEFAULT_ROOMS = [
   { id: 'ORH-106', building: 'ORH', guest: 'MAHENDRA DAS (ADME/NFR)', from: '2026-12-27', to: '2026-12-29', status: 'BOOKED', ref: 'PRAVAS: I0000944452' }
 ];
 
+const DEFAULT_MEETINGS = [
+  {
+    id: 'EVT-2026-003', type: 'Review',
+    title: 'NARAKAS (नराकास), Varanasi Half-Yearly Review Meeting (Sept 2026)',
+    date: '2026-12-24', startTime: '15:30', endTime: '16:35',
+    venue: 'Technical Training Centre Auditorium, BLW',
+    organizer: 'Office of GM (Rajbhasha) / Yatharth Pandey (9794835017)',
+    attendees: 'Heads of Central Govt. offices, PSUs & Corporations, Varanasi',
+    vip: 'Shri Ashutosh Pant (Chairman, NARAKAS & GM, BLW); Welcome: Kaushalesh Singh (CRO, BLW)',
+    linkedRoom: '', status: 'Scheduled',
+    source: 'Official Letter & Minute-to-Minute Programme',
+    remarks: 'Registration begins at 15:00 hrs; Ref: रा.भा./नराकास 1/1 बैठक/ भाग-1 dt. 04.12.2026'
+  },
+  {
+    id: 'EVT-2026-010', type: 'Meeting',
+    title: 'Retired Association Meeting with GM BLW',
+    date: '2026-12-24', startTime: '17:00', endTime: '',
+    venue: '', organizer: 'Retired Association',
+    attendees: 'Retired Association Representatives; GM BLW',
+    vip: 'Shri Ashutosh Pant (GM, BLW)', linkedRoom: '',
+    status: 'Pending', source: 'Direct Entry',
+    remarks: 'Awaiting GM confirmation; 25 min after NARAKAS meeting (EVT-2026-003, ends 16:35).'
+  },
+  {
+    id: 'EVT-2026-011', type: 'Celebration',
+    title: 'Civil Defense Litti Chokha Programme',
+    date: '2026-12-24', startTime: '19:30', endTime: '',
+    venue: '', organizer: 'Civil Defense',
+    attendees: 'Secy to GM BLW (Personal / Self Invitation)',
+    vip: '', linkedRoom: '',
+    status: 'Scheduled', source: 'Direct Entry',
+    remarks: 'Invitation for Secy to GM BLW; confirmed attending.'
+  }
+];
+
+const DEFAULT_SCHEDULES = [
+  { id: 'SCH-2026-001', parentModule: 'meetings', parentId: 'EVT-2026-003', parentTitle: 'NARAKAS (नराकास), Varanasi Half-Yearly Review Meeting', seq: 1, startTime: '15:30', endTime: '15:32', activity: 'Arrival & welcome of Chairman (book presentation)', speaker: 'Chief Rajbhasha Officer (CRO), BLW', notes: 'मुराधि द्वारा पुस्तक प्रदान कर स्वागत' },
+  { id: 'SCH-2026-002', parentModule: 'meetings', parentId: 'EVT-2026-003', parentTitle: 'NARAKAS (नराकास), Varanasi Half-Yearly Review Meeting', seq: 2, startTime: '15:32', endTime: '15:35', activity: 'Welcome address', speaker: 'Kaushalesh Singh (CRO, BLW & VP, NARAKAS)', notes: 'स्वागत संबोधन' },
+  { id: 'SCH-2026-003', parentModule: 'meetings', parentId: 'EVT-2026-003', parentTitle: 'NARAKAS (नराकास), Varanasi Half-Yearly Review Meeting', seq: 3, startTime: '15:35', endTime: '15:55', activity: 'Introduction of members', speaker: 'Member Heads', notes: 'सदस्यों का परिचय' },
+  { id: 'SCH-2026-004', parentModule: 'meetings', parentId: 'EVT-2026-003', parentTitle: 'NARAKAS (नराकास), Varanasi Half-Yearly Review Meeting', seq: 4, startTime: '15:55', endTime: '16:00', activity: 'Address by DRM, Varanasi', speaker: 'DRM, Varanasi', notes: 'मंडल रेल प्रबंधक, वाराणसी का संबोधन' },
+  { id: 'SCH-2026-005', parentModule: 'meetings', parentId: 'EVT-2026-003', parentTitle: 'NARAKAS (नराकास), Varanasi Half-Yearly Review Meeting', seq: 5, startTime: '16:00', endTime: '16:05', activity: 'Presidential address', speaker: 'Shri Ashutosh Pant (Chairman, NARAKAS & GM, BLW)', notes: 'अध्यक्षीय संबोधन' },
+  { id: 'SCH-2026-006', parentModule: 'meetings', parentId: 'EVT-2026-003', parentTitle: 'NARAKAS (नराकास), Varanasi Half-Yearly Review Meeting', seq: 6, startTime: '16:05', endTime: '16:07', activity: 'Magazine release', speaker: 'Chairman & Dignitaries', notes: 'पत्रिका का लोकार्पण' },
+  { id: 'SCH-2026-007', parentModule: 'meetings', parentId: 'EVT-2026-003', parentTitle: 'NARAKAS (नराकास), Varanasi Half-Yearly Review Meeting', seq: 7, startTime: '16:07', endTime: '16:12', activity: 'Prize distribution', speaker: 'Chairman & Dignitaries', notes: 'पुरस्कार वितरण' },
+  { id: 'SCH-2026-008', parentModule: 'meetings', parentId: 'EVT-2026-003', parentTitle: 'NARAKAS (नराकास), Varanasi Half-Yearly Review Meeting', seq: 8, startTime: '16:12', endTime: '16:14', activity: 'Confirmation of previous meeting minutes', speaker: 'Yatharth Pandey (Member Secretary)', notes: 'पिछली बैठक के कार्यवृत्त की पुष्टि' },
+  { id: 'SCH-2026-009', parentModule: 'meetings', parentId: 'EVT-2026-003', parentTitle: 'NARAKAS (नराकास), Varanasi Half-Yearly Review Meeting', seq: 9, startTime: '16:14', endTime: '16:20', activity: 'Action Taken Report on previous decisions', speaker: 'Yatharth Pandey (Member Secretary)', notes: 'अनुवर्ती कार्रवाई का विवरण' },
+  { id: 'SCH-2026-010', parentModule: 'meetings', parentId: 'EVT-2026-003', parentTitle: 'NARAKAS (नराकास), Varanasi Half-Yearly Review Meeting', seq: 10, startTime: '16:20', endTime: '16:25', activity: 'Review of data submitted by member offices', speaker: 'Chairman & Member Secretary', notes: 'विभिन्न कार्यालयों द्वारा भेजे गए आंकड़ों की समीक्षा' },
+  { id: 'SCH-2026-011', parentModule: 'meetings', parentId: 'EVT-2026-003', parentTitle: 'NARAKAS (नराकास), Varanasi Half-Yearly Review Meeting', seq: 11, startTime: '16:25', endTime: '16:30', activity: "Any other item with Chairman's permission", speaker: 'Chairman', notes: 'अध्यक्ष की अनुमति से अन्य विषय' },
+  { id: 'SCH-2026-012', parentModule: 'meetings', parentId: 'EVT-2026-003', parentTitle: 'NARAKAS (नराकास), Varanasi Half-Yearly Review Meeting', seq: 12, startTime: '16:30', endTime: '16:35', activity: "Members' views", speaker: 'Members', notes: 'सदस्यों के विचार' },
+  { id: 'SCH-2026-013', parentModule: 'meetings', parentId: 'EVT-2026-003', parentTitle: 'NARAKAS (नराकास), Varanasi Half-Yearly Review Meeting', seq: 13, startTime: '16:35', endTime: '', activity: 'Vote of thanks', speaker: 'Yatharth Pandey (Sr. Rajbhasha Officer & Member Secretary)', notes: 'धन्यवाद ज्ञापन' }
+];
+
 // ==================== APPLICATION STATE ====================
 let state = {
   users: structuredClone(DEFAULT_USERS),
-  modules: structuredClone(CORE_MODULES),
+  modules: [...structuredClone(CORE_MODULES), ...structuredClone(STARTER_CUSTOM_MODULES)],
   staff: structuredClone(DEFAULT_STAFF),
-  meetings: [],
+  meetings: structuredClone(DEFAULT_MEETINGS),
   protocol: [],
   blwHolidays: structuredClone(DEFAULT_BLW_HOLIDAYS),
   nitya: [],
   checklists: [],
+  schedules: structuredClone(DEFAULT_SCHEDULES),
   rooms: structuredClone(DEFAULT_ROOMS),
-  customData: {}
+  customData: { my_meetings: [], nitya_holidays: [] }
 };
 
 let currentUser = null;
@@ -383,6 +466,7 @@ let ui = {
   selectedDate: TODAY_ISO,
   selectedLayers: null, // null = all permitted modules selected, else array of module keys
   showTodosOnly: false,
+  focusedCard: null, // { module, id, fromCalendar }
   staffFilter: 'all',
   staffSearch: '',
   protocolSub: 'requests',
@@ -403,13 +487,14 @@ function loadLocalState() {
       if (parsed && typeof parsed === 'object') {
         state = {
           users: parsed.users?.length ? parsed.users : structuredClone(DEFAULT_USERS),
-          modules: parsed.modules?.length ? parsed.modules : structuredClone(CORE_MODULES),
+          modules: parsed.modules?.length ? parsed.modules : [...structuredClone(CORE_MODULES), ...structuredClone(STARTER_CUSTOM_MODULES)],
           staff: Array.isArray(parsed.staff) ? parsed.staff : structuredClone(DEFAULT_STAFF),
-          meetings: Array.isArray(parsed.meetings) ? parsed.meetings : [],
+          meetings: Array.isArray(parsed.meetings) && parsed.meetings.length ? parsed.meetings : structuredClone(DEFAULT_MEETINGS),
           protocol: Array.isArray(parsed.protocol) ? parsed.protocol : [],
           blwHolidays: parsed.blwHolidays?.length ? parsed.blwHolidays : structuredClone(DEFAULT_BLW_HOLIDAYS),
           nitya: Array.isArray(parsed.nitya) ? parsed.nitya : [],
           checklists: Array.isArray(parsed.checklists) ? parsed.checklists : [],
+          schedules: Array.isArray(parsed.schedules) ? parsed.schedules : structuredClone(DEFAULT_SCHEDULES),
           rooms: parsed.rooms?.length ? parsed.rooms : structuredClone(DEFAULT_ROOMS),
           customData: parsed.customData || {}
         };
@@ -439,6 +524,434 @@ function loadPrefs() {
 
 function savePrefs() {
   try { localStorage.setItem(PREFS_KEY, JSON.stringify(prefs)); } catch (e) {}
+}
+
+function loadReminders() {
+  try {
+    const raw = localStorage.getItem(REMINDERS_KEY);
+    if (raw) {
+      const r = JSON.parse(raw);
+      if (r && typeof r === 'object') {
+        reminders.enabled = !!r.enabled;
+        reminders.autoAllToday = r.autoAllToday !== undefined ? !!r.autoAllToday : true;
+        reminders.defaultLeadMins = [15, 30, 60].includes(Number(r.defaultLeadMins)) ? Number(r.defaultLeadMins) : 30;
+        reminders.items = (r.items && typeof r.items === 'object') ? r.items : {};
+        reminders.firedAuto = (r.firedAuto && typeof r.firedAuto === 'object') ? r.firedAuto : {};
+        reminders.dismissedBanner = (r.dismissedBanner && typeof r.dismissedBanner === 'object') ? r.dismissedBanner : {};
+      }
+    }
+  } catch (e) {}
+}
+
+function saveReminders() {
+  try { localStorage.setItem(REMINDERS_KEY, JSON.stringify(reminders)); } catch (e) {}
+}
+
+function getReminderKey(modKey, id) {
+  return `${modKey}::${id}`;
+}
+
+function hasReminder(modKey, id) {
+  return !!reminders.items[getReminderKey(modKey, id)];
+}
+
+function toggleEventReminder(modKey, id, title) {
+  const k = getReminderKey(modKey, id);
+  if (reminders.items[k]) {
+    delete reminders.items[k];
+    saveReminders();
+    showToast(`Reminder removed for ${title || id}`);
+  } else {
+    reminders.items[k] = { leadMins: reminders.defaultLeadMins || 30, firedDate: '' };
+    saveReminders();
+    showToast(`Reminder set (${reminders.defaultLeadMins} min before)`);
+    if (typeof Notification !== 'undefined' && Notification.permission === 'default') {
+      Notification.requestPermission().then(p => {
+        if (p === 'granted') { reminders.enabled = true; saveReminders(); }
+      }).catch(() => {});
+    }
+  }
+  renderUpcomingAlertsBanner();
+  renderApp();
+}
+
+function getNowMinutes() {
+  const d = new Date();
+  return d.getHours() * 60 + d.getMinutes();
+}
+
+function getTodayTimedEventsForAlerts() {
+  const list = [];
+  if (!currentUser) return list;
+  const today = getTodayIso();
+  if (canView('meetings')) {
+    state.meetings.filter(m => m.date === today && m.startTime).forEach(m => {
+      list.push({
+        module: 'meetings', id: m.id, title: m.title, date: m.date,
+        startTime: fmtTime(m.startTime), endTime: fmtTime(m.endTime),
+        venue: m.venue || '', status: m.status || ''
+      });
+    });
+  }
+  if (canView('protocol')) {
+    state.protocol.filter(p => p.eventDate === today && p.startTime).forEach(p => {
+      list.push({
+        module: 'protocol', id: p.id, title: p.location || p.category, date: p.eventDate,
+        startTime: fmtTime(p.startTime), endTime: fmtTime(p.endTime),
+        venue: p.visitors || '', status: p.status || ''
+      });
+    });
+  }
+  if (canView('nitya')) {
+    state.nitya.filter(n => n.date === today && n.time && n.status !== 'Done').forEach(n => {
+      list.push({
+        module: 'nitya', id: n.id, title: n.title, date: n.date,
+        startTime: fmtTime(n.time), endTime: '',
+        venue: n.location || n.subject || '', status: n.status || ''
+      });
+    });
+  }
+  state.modules.filter(m => m.active && !CORE_MODULES.some(c => c.key === m.key) && canView(m.key)).forEach(m => {
+    (state.customData[m.key] || []).filter(r => isDateInRange(today, r.date, r.endDate || r.date) && r.startTime && r.status !== 'Done' && r.status !== 'Cancelled').forEach(r => {
+      list.push({
+        module: m.key, id: r.id, title: r.title, date: today,
+        startTime: fmtTime(r.startTime), endTime: fmtTime(r.endTime || ''),
+        venue: r.venue || r.tag || m.label, status: r.status || ''
+      });
+    });
+  });
+  return list.sort((a, b) => parseTimeMinutes(a.startTime) - parseTimeMinutes(b.startTime));
+}
+
+function computeUpcomingAlerts() {
+  const today = getTodayIso();
+  const nowM = getNowMinutes();
+  const events = getTodayTimedEventsForAlerts();
+  const alerts = [];
+  events.forEach(ev => {
+    const startM = parseTimeMinutes(ev.startTime);
+    if (startM >= 9999) return;
+    const endM = ev.endTime ? parseTimeMinutes(ev.endTime) : (startM + 30);
+    const customRem = reminders.items[getReminderKey(ev.module, ev.id)];
+    const lead = customRem ? Number(customRem.leadMins || 30) : Number(reminders.defaultLeadMins || 30);
+    const bannerWindow = Math.max(lead, 60);
+    const dismissKey = `${ev.module}::${ev.id}::${today}`;
+    if (reminders.dismissedBanner[dismissKey]) return;
+
+    if (nowM >= startM && nowM <= endM) {
+      alerts.push({ ...ev, state: 'live', minsLeft: 0, lead, dismissKey, hasBell: !!customRem });
+    } else if (startM > nowM && (startM - nowM) <= bannerWindow) {
+      alerts.push({ ...ev, state: 'soon', minsLeft: startM - nowM, lead, dismissKey, hasBell: !!customRem });
+    }
+  });
+  return alerts;
+}
+
+function sendLocalNotification(title, body, tag) {
+  if (typeof Notification === 'undefined' || Notification.permission !== 'granted') return false;
+  try {
+    if ('serviceWorker' in navigator && navigator.serviceWorker.controller) {
+      navigator.serviceWorker.ready.then(reg => {
+        if (reg && reg.showNotification) {
+          reg.showNotification(title, {
+            body, tag: tag || 'blw-hub-alert', icon: './icon-192.png', badge: './icon-192.png', vibrate: [200, 100, 200]
+          });
+        }
+      }).catch(() => {
+        try { new Notification(title, { body, tag: tag || 'blw-hub-alert' }); } catch (e) {}
+      });
+    } else {
+      new Notification(title, { body, tag: tag || 'blw-hub-alert' });
+    }
+    return true;
+  } catch (e) {
+    return false;
+  }
+}
+
+function checkAndFireReminders() {
+  if (!currentUser) return;
+  const today = getTodayIso();
+  const nowM = getNowMinutes();
+  const events = getTodayTimedEventsForAlerts();
+  let changed = false;
+
+  events.forEach(ev => {
+    const startM = parseTimeMinutes(ev.startTime);
+    if (startM >= 9999) return;
+    const k = getReminderKey(ev.module, ev.id);
+    const customRem = reminders.items[k];
+    const shouldFire = !!customRem || (reminders.enabled && reminders.autoAllToday);
+    if (!shouldFire) return;
+
+    const lead = customRem ? Number(customRem.leadMins || 30) : Number(reminders.defaultLeadMins || 30);
+    const diff = startM - nowM;
+    const fireKey = `${k}::${today}`;
+    const alreadyFired = customRem ? (customRem.firedDate === today) : !!reminders.firedAuto[fireKey];
+
+    if (!alreadyFired && diff >= 0 && diff <= lead) {
+      if (customRem) customRem.firedDate = today;
+      else reminders.firedAuto[fireKey] = true;
+      changed = true;
+      const timeLabel = diff === 0 ? 'Starting now' : `Starts in ${diff} min (${ev.startTime})`;
+      sendLocalNotification(ev.title, `${timeLabel}${ev.venue ? ' • ' + ev.venue : ''}`, fireKey);
+      showToast(`🔔 ${ev.title} — ${timeLabel}`);
+    }
+  });
+
+  if (changed) saveReminders();
+  renderUpcomingAlertsBanner();
+}
+
+function renderUpcomingAlertsBanner() {
+  const box = document.getElementById('upcomingAlertsBanner');
+  const dot = document.getElementById('headerBellDot');
+  if (!box) return;
+  const alerts = computeUpcomingAlerts();
+  const activeCount = Object.keys(reminders.items).length;
+  if (dot) dot.classList.toggle('hidden', alerts.length === 0 && activeCount === 0);
+
+  if (!alerts.length) {
+    box.classList.add('hidden');
+    box.innerHTML = '';
+    return;
+  }
+
+  box.classList.remove('hidden');
+  box.innerHTML = `
+    <div class="space-y-1.5">
+      ${alerts.slice(0, 3).map(a => {
+        const isLive = a.state === 'live';
+        return `
+          <div class="rounded-2xl border px-3 py-2.5 flex items-center justify-between gap-2 shadow-xs ${isLive ? 'bg-rose-50 border-rose-200' : 'bg-amber-50 border-amber-200'}">
+            <div class="min-w-0 flex-1">
+              <div class="flex items-center gap-1.5 flex-wrap">
+                <span class="px-1.5 py-0.5 rounded-md text-[10px] font-extrabold text-white ${isLive ? 'bg-rose-600 animate-pulse' : 'bg-amber-600'}">
+                  ${isLive ? 'LIVE NOW' : `IN ${a.minsLeft} MIN`}
+                </span>
+                <span class="text-[11px] font-bold ${isLive ? 'text-rose-800' : 'text-amber-900'}">${esc(a.startTime)}${a.endTime ? '–' + esc(a.endTime) : ''}</span>
+              </div>
+              <div class="text-xs font-extrabold text-slate-900 truncate mt-0.5">${esc(a.title)}</div>
+              ${a.venue ? `<div class="text-[11px] text-slate-600 truncate">${esc(a.venue)}</div>` : ''}
+            </div>
+            <div class="flex items-center gap-1 shrink-0">
+              <button type="button" data-alert-open="${esc(a.module)}::${esc(a.id)}"
+                class="px-2.5 py-1.5 rounded-xl bg-slate-900 text-white text-[11px] font-bold">Open</button>
+              <button type="button" data-alert-dismiss="${esc(a.dismissKey)}" title="Dismiss"
+                class="p-1.5 rounded-xl hover:bg-black/10 text-slate-500">
+                <i data-lucide="x" class="w-3.5 h-3.5"></i>
+              </button>
+            </div>
+          </div>
+        `;
+      }).join('')}
+    </div>
+  `;
+
+  box.querySelectorAll('[data-alert-open]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const [m, id] = btn.getAttribute('data-alert-open').split('::');
+      openEventDetailModal(m, id);
+    });
+  });
+  box.querySelectorAll('[data-alert-dismiss]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      reminders.dismissedBanner[btn.getAttribute('data-alert-dismiss')] = true;
+      saveReminders();
+      renderUpcomingAlertsBanner();
+    });
+  });
+  lucide.createIcons();
+}
+
+function openRemindersModal() {
+  const notifSupported = typeof Notification !== 'undefined';
+  const perm = notifSupported ? Notification.permission : 'unsupported';
+  const permBadge = perm === 'granted'
+    ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-700">Allowed</span>'
+    : perm === 'denied'
+      ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-100 text-rose-700">Blocked in Browser</span>'
+      : perm === 'default'
+        ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-700">Not Enabled Yet</span>'
+        : '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-600">Preview Mode</span>';
+
+  const savedKeys = Object.keys(reminders.items);
+  openModal('Reminders & PWA Alerts', 'Local notifications & upcoming alert banner', `
+    <div class="space-y-4">
+      <div class="p-3 rounded-2xl border border-slate-200 bg-slate-50 space-y-2.5">
+        <div class="flex items-center justify-between gap-2">
+          <div>
+            <div class="text-xs font-extrabold text-slate-900">Device Notifications</div>
+            <div class="text-[11px] text-slate-500">Fires while the PWA is open or active in background</div>
+          </div>
+          ${permBadge}
+        </div>
+        <div class="flex gap-2">
+          ${notifSupported && perm !== 'granted' ? `
+            <button type="button" id="btnReqNotifPerm" class="flex-1 py-2 rounded-xl bg-indigo-600 text-white text-xs font-bold">Enable Notifications</button>
+          ` : ''}
+          ${notifSupported && perm === 'granted' ? `
+            <button type="button" id="btnTestNotif" class="flex-1 py-2 rounded-xl bg-indigo-50 text-indigo-700 text-xs font-bold">Send Test Alert</button>
+          ` : ''}
+        </div>
+      </div>
+
+      <div class="space-y-2">
+        <div class="text-xs font-extrabold uppercase tracking-wider text-slate-500">Default Alert Lead Time</div>
+        <div class="grid grid-cols-3 gap-2">
+          ${[15, 30, 60].map(m => `
+            <button type="button" data-lead-mins="${m}"
+              class="py-2 rounded-xl border text-xs font-bold ${reminders.defaultLeadMins === m ? 'bg-indigo-600 text-white border-indigo-600' : 'bg-white text-slate-700 border-slate-200'}">
+              ${m} min before
+            </button>
+          `).join('')}
+        </div>
+      </div>
+
+      <label class="flex items-center justify-between gap-2 p-3 rounded-2xl border border-slate-200 bg-white cursor-pointer">
+        <div>
+          <div class="text-xs font-bold text-slate-900">Auto-alert all today's timed events</div>
+          <div class="text-[11px] text-slate-500">Automatically notify ${reminders.defaultLeadMins} min before today's Meetings, Protocol &amp; Nitya timings</div>
+        </div>
+        <input id="chkAutoAllToday" type="checkbox" ${reminders.autoAllToday ? 'checked' : ''} class="w-4 h-4 accent-indigo-600" />
+      </label>
+
+      <div class="space-y-2">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-extrabold uppercase tracking-wider text-slate-500">Pinned Event Reminders (${savedKeys.length})</span>
+          ${Object.keys(reminders.dismissedBanner).length ? `<button type="button" id="btnRestoreBanners" class="text-[11px] font-bold text-indigo-600 hover:underline">Restore Dismissed Banners</button>` : ''}
+        </div>
+        ${savedKeys.length ? savedKeys.map(k => {
+          const [mk, id] = k.split('::');
+          const rec = findEventRecord(mk, id);
+          const label = rec ? (rec.title || rec.location || id) : id;
+          const lead = reminders.items[k].leadMins || 30;
+          return `
+            <div class="flex items-center justify-between gap-2 p-2.5 rounded-xl border border-slate-200 bg-white">
+              <div class="min-w-0">
+                <div class="text-xs font-bold text-slate-900 truncate">${esc(label)}</div>
+                <div class="text-[10px] text-slate-500">${esc(mk.toUpperCase())} • ${lead} min before</div>
+              </div>
+              <button type="button" data-rm-rem="${esc(k)}" class="p-1.5 text-slate-400 hover:text-rose-600"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
+            </div>
+          `;
+        }).join('') : `<div class="text-xs text-slate-400">Tap the bell icon on any Meeting, Protocol, or Nitya card to pin a reminder.</div>`}
+      </div>
+    </div>
+  `);
+
+  document.getElementById('btnReqNotifPerm')?.addEventListener('click', () => {
+    Notification.requestPermission().then(p => {
+      reminders.enabled = (p === 'granted');
+      saveReminders();
+      showToast(p === 'granted' ? 'Notifications enabled!' : 'Permission not granted');
+      openRemindersModal();
+    }).catch(() => showToast('Notifications unavailable in this browser'));
+  });
+  document.getElementById('btnTestNotif')?.addEventListener('click', () => {
+    const ok = sendLocalNotification('BLW Command Hub', 'Local PWA notifications are working!', 'blw-test');
+    showToast(ok ? 'Test notification sent!' : 'Could not send notification');
+  });
+  document.querySelectorAll('[data-lead-mins]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      reminders.defaultLeadMins = Number(btn.getAttribute('data-lead-mins'));
+      saveReminders();
+      renderUpcomingAlertsBanner();
+      openRemindersModal();
+    });
+  });
+  document.getElementById('chkAutoAllToday')?.addEventListener('change', e => {
+    reminders.autoAllToday = e.target.checked;
+    saveReminders();
+    showToast(reminders.autoAllToday ? 'Auto-alerts enabled for today' : 'Auto-alerts paused');
+  });
+  document.getElementById('btnRestoreBanners')?.addEventListener('click', () => {
+    reminders.dismissedBanner = {};
+    saveReminders();
+    renderUpcomingAlertsBanner();
+    openRemindersModal();
+    showToast('Alert banners restored');
+  });
+  document.querySelectorAll('[data-rm-rem]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      delete reminders.items[btn.getAttribute('data-rm-rem')];
+      saveReminders();
+      renderUpcomingAlertsBanner();
+      renderApp();
+      openRemindersModal();
+    });
+  });
+}
+
+function getSchedulesFor(parentModule, parentId) {
+  return (state.schedules || [])
+    .filter(s => s.parentModule === parentModule && s.parentId === parentId)
+    .sort((a, b) => {
+      const seqDiff = (Number(a.seq) || 999) - (Number(b.seq) || 999);
+      if (seqDiff !== 0) return seqDiff;
+      return parseTimeMinutes(a.startTime) - parseTimeMinutes(b.startTime);
+    });
+}
+
+function fmtDuration(startTime, endTime) {
+  const s = parseTimeMinutes(startTime);
+  const e = parseTimeMinutes(endTime);
+  if (s >= 9999 || e >= 9999 || e <= s) return '';
+  const mins = e - s;
+  const h = Math.floor(mins / 60);
+  const m = mins % 60;
+  if (h && m) return `${h}h ${m}m`;
+  if (h) return `${h}h`;
+  return `${m}m`;
+}
+
+function jumpToModuleCard(modKey, id) {
+  if (!canView(modKey)) {
+    openEventDetailModal(modKey, id);
+    return;
+  }
+  ui.focusedCard = { module: modKey, id, fromCalendar: activeView === 'calendar' };
+  if (modKey === 'staff') {
+    ui.staffFilter = 'all';
+    ui.staffSearch = '';
+  } else if (modKey === 'protocol') {
+    ui.protocolSub = 'requests';
+  }
+  activeView = modKey;
+  renderApp();
+  requestAnimationFrame(() => {
+    const el = document.querySelector(`[data-card-id="${modKey}::${CSS.escape(id)}"]`);
+    if (el) {
+      el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      el.classList.add('card-focus-pulse');
+      setTimeout(() => el.classList.remove('card-focus-pulse'), 2500);
+    }
+  });
+}
+
+function renderBackToCalendarBar(modKey) {
+  if (!ui.focusedCard || !ui.focusedCard.fromCalendar || ui.focusedCard.module !== modKey) return '';
+  return `
+    <div class="flex items-center justify-between gap-2 bg-indigo-50 border border-indigo-200 rounded-2xl px-3 py-2">
+      <button type="button" id="btnBackToCalendar" class="flex items-center gap-1.5 text-xs font-extrabold text-indigo-700">
+        <i data-lucide="arrow-left" class="w-4 h-4"></i>
+        <span>Back to Calendar (${fmtDateShort(ui.selectedDate)})</span>
+      </button>
+      <button type="button" id="btnClearFocusBar" class="text-[11px] font-semibold text-slate-500 hover:text-slate-700">Dismiss</button>
+    </div>
+  `;
+}
+
+function bindBackToCalendarBar() {
+  document.getElementById('btnBackToCalendar')?.addEventListener('click', () => {
+    ui.focusedCard = null;
+    activeView = 'calendar';
+    renderApp();
+  });
+  document.getElementById('btnClearFocusBar')?.addEventListener('click', () => {
+    ui.focusedCard = null;
+    renderApp();
+  });
 }
 
 function applyDisplayPrefs() {
@@ -933,11 +1446,13 @@ async function syncFromGas(showFeedback = true) {
     if (Array.isArray(data.blwHolidays)) state.blwHolidays = data.blwHolidays;
     if (Array.isArray(data.nitya)) state.nitya = data.nitya;
     if (Array.isArray(data.checklists)) state.checklists = data.checklists;
+    if (Array.isArray(data.schedules)) state.schedules = data.schedules;
     if (Array.isArray(data.rooms)) state.rooms = data.rooms;
     if (data.customData && typeof data.customData === 'object') state.customData = data.customData;
     saveLocalState();
     updateSyncBanner('Live synced from OGH ORH request', 'LIVE');
     if (showFeedback) showToast('Synced with Google Sheet');
+    checkAndFireReminders();
     renderApp();
     return true;
   } catch (err) {
@@ -1195,11 +1710,21 @@ function getEventsForDate(iso) {
       items.push({ module: 'nitya', type: n.entryType, id: n.id, date: n.date, time: n.time, title: n.title, subtitle: `${n.entryType}${n.subject ? ' • ' + n.subject : ''}`, raw: n });
     });
   }
-  // Custom modules
+  // Custom modules (supports multi-day ranges, start/end time, venue, tag, status)
   state.modules.filter(m => m.active && !CORE_MODULES.some(c => c.key === m.key) && canView(m.key)).forEach(m => {
     const rows = state.customData[m.key] || [];
-    rows.filter(r => r.date === iso).forEach(r => {
-      items.push({ module: m.key, type: m.label, id: r.id, date: r.date, title: r.title, subtitle: r.notes || m.label, raw: r });
+    rows.filter(r => isDateInRange(iso, r.date, r.endDate || r.date)).forEach(r => {
+      const subParts = [r.venue, r.status, r.notes].filter(Boolean);
+      items.push({
+        module: m.key,
+        type: r.tag || m.label,
+        id: r.id,
+        date: iso,
+        time: fmtTime(r.startTime || ''),
+        title: r.title,
+        subtitle: subParts.join(' • ') || m.label,
+        raw: r
+      });
     });
   });
 
@@ -1303,6 +1828,7 @@ function renderCalendarView(root) {
             ${hasProt ? `<span class="w-1.5 h-1.5 rounded-full" style="background:${isSelected ? '#bfdbfe' : accProt.dot}"></span>` : ''}
             ${hasStaff ? `<span class="w-1.5 h-1.5 rounded-full" style="background:${isSelected ? '#fecdd3' : accStaff.dot}"></span>` : ''}
             ${hasNitya ? `<span class="w-1.5 h-1.5 rounded-full" style="background:${isSelected ? '#fbcfe8' : accNitya.dot}"></span>` : ''}
+            ${[...new Set(evs.filter(e => !CORE_MODULES.some(c => c.key === e.module)).map(e => e.module))].map(ck => `<span class="w-1.5 h-1.5 rounded-full" style="background:${isSelected ? '#ffffff' : getModuleAccent(ck).dot}"></span>`).join('')}
           </div>
         </button>
       `;
@@ -1348,6 +1874,7 @@ function renderCalendarView(root) {
             ${canView('protocol') ? `<span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full" style="background:${accProt.dot}"></span>Protocol</span>` : ''}
             ${canView('staff') ? `<span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full" style="background:${accStaff.dot}"></span>Leave/Staff</span>` : ''}
             ${canView('nitya') ? `<span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full" style="background:${accNitya.dot}"></span>Nitya</span>` : ''}
+            ${state.modules.filter(m => m.active && !CORE_MODULES.some(c => c.key === m.key) && canView(m.key)).map(m => `<span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full" style="background:${getModuleAccent(m.key).dot}"></span>${esc(m.label)}</span>`).join('')}
           </div>
         `}
       </div>
@@ -1483,28 +2010,39 @@ function renderDayEventCards(events) {
         }).join('');
       } else if (sec.key === 'staff') {
         bodyHtml = items.map(s => `
-          <div class="rounded-2xl p-3 border flex items-center justify-between gap-2"
+          <button type="button" data-jump-card="staff::${esc(s.id)}"
+            class="w-full text-left rounded-2xl p-3 border flex items-center justify-between gap-2 active:scale-[0.995] transition"
             style="background:${acc.bg};border-color:${acc.border};border-left:4px solid ${acc.dot}">
-            <div class="min-w-0">
-              <div class="text-xs font-extrabold text-slate-900">${esc(s.raw.staffName)}</div>
-              <div class="text-[11px] text-slate-600 truncate">${esc(s.raw.designation)}${s.raw.subtype ? ' • ' + esc(s.raw.subtype) : ''}</div>
+            <div class="min-w-0 flex-1">
+              <div class="flex items-center gap-1.5 flex-wrap">
+                <span class="text-xs font-extrabold text-slate-900">${esc(s.raw.staffName)}</span>
+                <span class="px-2 py-0.5 rounded-full text-[10px] font-bold"
+                  style="background:${acc.dot};color:#ffffff">${esc(s.raw.category)}</span>
+              </div>
+              <div class="text-[11px] text-slate-600 truncate mt-0.5">${esc(s.raw.designation)}${s.raw.subtype ? ' • ' + esc(s.raw.subtype) : ''}</div>
+              <div class="text-[10px] font-semibold mt-0.5" style="color:${acc.text}">${fmtDateShort(s.raw.dateFrom)} → ${fmtDateShort(s.raw.dateTo)} (${s.raw.durationDays}d) • Tap for details</div>
             </div>
-            <span class="px-2 py-0.5 rounded-full text-[10px] font-bold shrink-0"
-              style="background:${acc.dot};color:#ffffff">${esc(s.raw.category)}</span>
-          </div>
+            <i data-lucide="chevron-right" class="w-4 h-4 text-slate-400 shrink-0"></i>
+          </button>
         `).join('');
       } else {
         bodyHtml = items.map(ev => {
           const badge = renderReadinessBadge(ev.module, ev.id, ev.date);
+          const schedCount = getSchedulesFor(ev.module, ev.id).length;
+          const endTimeStr = ev.raw && ev.raw.endTime ? fmtTime(ev.raw.endTime) : '';
+          const timeRange = ev.time ? `${fmtTime(ev.time)}${endTimeStr ? '–' + endTimeStr : ''}` : '';
+          const shouldJump = ev.module !== 'blw_calendar' && ev.module !== 'nitya';
+          const attr = shouldJump ? `data-jump-card="${esc(ev.module)}::${esc(ev.id)}"` : `data-open-event="${esc(ev.module)}::${esc(ev.id)}"`;
           return `
-            <button type="button" data-open-event="${esc(ev.module)}::${esc(ev.id)}"
+            <button type="button" ${attr}
               class="w-full text-left rounded-2xl border p-3.5 shadow-xs active:scale-[0.995] transition"
               style="background:${acc.bg};border-color:${acc.border};border-left:4px solid ${acc.dot}">
               <div class="flex items-start justify-between gap-2">
                 <div class="min-w-0">
                   <div class="flex items-center gap-1.5 flex-wrap mb-1">
                     <span class="px-2 py-0.5 rounded-md text-[10px] font-bold text-white" style="background:${acc.dot}">${esc(ev.type)}</span>
-                    ${ev.time ? `<span class="text-[11px] font-bold" style="color:${acc.text}">${esc(fmtTime(ev.time))}</span>` : ''}
+                    ${timeRange ? `<span class="text-[11px] font-bold" style="color:${acc.text}">${esc(timeRange)}</span>` : ''}
+                    ${schedCount ? `<span class="px-1.5 py-0.5 rounded-md text-[10px] font-bold bg-white/80 text-indigo-700 border border-indigo-200">${schedCount}-pt Schedule</span>` : ''}
                     ${badge}
                   </div>
                   <div class="text-sm font-bold text-slate-900">${esc(ev.title)}</div>
@@ -1569,6 +2107,12 @@ function renderAgendaFeed(pendingTodos) {
   if (canView('protocol')) state.protocol.forEach(p => { if (p.eventDate >= TODAY_ISO) dateSet.add(p.eventDate); });
   if (canView('nitya')) state.nitya.forEach(n => { if (n.date >= TODAY_ISO) dateSet.add(n.date); });
   if (canView('blw_calendar')) state.blwHolidays.filter(h => h.date >= TODAY_ISO && matchesBlwCat(h)).slice(0, 12).forEach(h => dateSet.add(h.date));
+  state.modules.filter(m => m.active && !CORE_MODULES.some(c => c.key === m.key) && canView(m.key)).forEach(m => {
+    (state.customData[m.key] || []).forEach(r => {
+      const endD = r.endDate || r.date;
+      if (endD && endD >= TODAY_ISO) dateSet.add(r.date < TODAY_ISO ? TODAY_ISO : r.date);
+    });
+  });
 
   const dates = Array.from(dateSet).sort().slice(0, 18);
   let html = '';
@@ -1608,7 +2152,9 @@ function renderStaffView(root) {
     return true;
   });
 
+  const focusedStaffId = (ui.focusedCard && ui.focusedCard.module === 'staff') ? ui.focusedCard.id : null;
   root.innerHTML = `
+    ${renderBackToCalendarBar('staff')}
     <div class="grid grid-cols-3 gap-2">
       <div class="bg-white rounded-2xl border border-slate-200 p-3 text-center">
         <div class="text-lg font-extrabold text-amber-600">${outToday.length}</div>
@@ -1634,28 +2180,31 @@ function renderStaffView(root) {
       class="w-full px-3.5 py-2.5 rounded-xl bg-white border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500" />
 
     <div class="space-y-2.5">
-      ${filtered.length ? filtered.map(s => `
-        <div class="rounded-2xl border p-3.5 shadow-xs space-y-1.5" style="background:${accStaff.bg};border-color:${accStaff.border};border-left:4px solid ${accStaff.dot}">
+      ${filtered.length ? filtered.map(s => {
+        const isFocused = focusedStaffId === s.id;
+        return `
+        <div data-card-id="staff::${esc(s.id)}" class="rounded-2xl border p-3.5 shadow-xs space-y-2 ${isFocused ? 'ring-2 ring-indigo-500' : ''}"
+          style="background:${accStaff.bg};border-color:${accStaff.border};border-left:4px solid ${accStaff.dot}">
           <div class="flex items-start justify-between gap-2">
             <div>
               <div class="text-sm font-extrabold text-slate-900">${esc(s.staffName)}</div>
               <div class="text-xs text-slate-500">${esc(s.designation)}</div>
             </div>
-            <span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold ${s.category === 'Leave' ? 'bg-amber-100 text-amber-800' : 'bg-sky-100 text-sky-800'}">${esc(s.category)}</span>
+            <span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold text-white" style="background:${accStaff.dot}">${esc(s.category)}</span>
           </div>
-          <div class="flex items-center gap-2 flex-wrap text-xs text-slate-700">
-            <span class="font-semibold">${fmtDateShort(s.dateFrom)} → ${fmtDateShort(s.dateTo)}</span>
-            <span class="px-1.5 py-0.5 rounded bg-slate-100 text-[10px] font-bold">${s.durationDays}d</span>
-            <span class="px-1.5 py-0.5 rounded ${s.status === 'Approved' ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-700'} text-[10px] font-bold">${esc(s.status)}</span>
-            <span class="text-[11px] text-slate-500">GM Informed: <b>${esc(s.gmInformed)}</b></span>
+          <div class="grid grid-cols-2 gap-1.5 bg-white/80 rounded-xl p-2.5 border border-slate-200/70 text-[11px]">
+            <div><span class="text-slate-400 font-semibold block text-[10px] uppercase">From → To</span><b class="text-slate-900">${fmtDateShort(s.dateFrom)} → ${fmtDateShort(s.dateTo)}</b></div>
+            <div><span class="text-slate-400 font-semibold block text-[10px] uppercase">Duration &amp; Type</span><b class="text-slate-900">${s.durationDays} day${s.durationDays === 1 ? '' : 's'}</b>${s.subtype ? ` • <span class="text-indigo-700 font-semibold">${esc(s.subtype)}</span>` : ''}</div>
+            <div><span class="text-slate-400 font-semibold block text-[10px] uppercase">Status</span><span class="px-1.5 py-0.5 rounded ${s.status === 'Approved' ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-700'} text-[10px] font-bold">${esc(s.status)}</span></div>
+            <div><span class="text-slate-400 font-semibold block text-[10px] uppercase">GM Informed</span><b class="text-slate-800">${esc(s.gmInformed || 'Not Mentioned')}</b>${s.substitute ? ` • Sub: ${esc(s.substitute)}` : ''}</div>
           </div>
-          ${s.subtype ? `<div class="text-xs font-medium text-indigo-700">${esc(s.subtype)}</div>` : ''}
-          ${s.remarks ? `<p class="text-xs text-slate-600 bg-slate-50 rounded-xl p-2">${esc(s.remarks)}</p>` : ''}
+          ${s.remarks ? `<p class="text-xs text-slate-600 bg-white/70 rounded-xl p-2 border border-slate-200/50">${esc(s.remarks)}</p>` : ''}
         </div>
-      `).join('') : `<div class="bg-white rounded-2xl border border-dashed border-slate-300 p-6 text-center text-xs text-slate-500">No staff entries match your filter.</div>`}
+      `; }).join('') : `<div class="bg-white rounded-2xl border border-dashed border-slate-300 p-6 text-center text-xs text-slate-500">No staff entries match your filter.</div>`}
     </div>
   `;
 
+  bindBackToCalendarBar();
   root.querySelectorAll('[data-sf]').forEach(b => b.addEventListener('click', () => { ui.staffFilter = b.getAttribute('data-sf'); renderApp(); }));
   document.getElementById('staffSearchInput')?.addEventListener('input', e => { ui.staffSearch = e.target.value; renderStaffView(root); lucide.createIcons(); });
 }
@@ -1663,30 +2212,57 @@ function renderStaffView(root) {
 // ==================== RENDER: GM MEETINGS ====================
 function renderMeetingsView(root) {
   const accMtg = getModuleAccent('meetings');
+  const focusedId = (ui.focusedCard && ui.focusedCard.module === 'meetings') ? ui.focusedCard.id : null;
   root.innerHTML = `
+    ${renderBackToCalendarBar('meetings')}
     <div class="bg-indigo-50 border border-indigo-200 rounded-2xl p-3 flex items-center justify-between">
       <div>
         <div class="text-xs font-extrabold text-indigo-900">GM Meetings &amp; Official Events</div>
-        <div class="text-[11px] text-indigo-700">Tap any meeting to manage its readiness checklist</div>
+        <div class="text-[11px] text-indigo-700">Tap any card for formatted schedule, details &amp; checklist</div>
       </div>
       <span class="text-lg font-extrabold text-indigo-700">${state.meetings.length}</span>
     </div>
     <div class="space-y-2.5">
-      ${state.meetings.length ? [...state.meetings].sort((a,b) => compareByDateTime(a.date, a.startTime, b.date, b.startTime)).map(m => `
-        <button type="button" data-open-event="meetings::${esc(m.id)}"
-          class="w-full text-left rounded-2xl border p-3.5 shadow-xs transition"
+      ${state.meetings.length ? [...state.meetings].sort((a,b) => compareByDateTime(a.date, a.startTime, b.date, b.startTime)).map(m => {
+        const scheds = getSchedulesFor('meetings', m.id);
+        const st = fmtTime(m.startTime);
+        const et = fmtTime(m.endTime);
+        const dur = fmtDuration(st, et);
+        const bellOn = hasReminder('meetings', m.id);
+        const isFocused = focusedId === m.id;
+        return `
+        <div data-card-id="meetings::${esc(m.id)}"
+          class="rounded-2xl border p-3.5 shadow-xs transition space-y-2 ${isFocused ? 'ring-2 ring-indigo-500' : ''}"
           style="background:${accMtg.bg};border-color:${accMtg.border};border-left:4px solid ${accMtg.dot}">
-          <div class="flex items-center justify-between gap-2 mb-1">
-            <div class="flex items-center gap-1.5 flex-wrap">
-              <span class="px-2 py-0.5 rounded-md text-[10px] font-bold bg-indigo-100 text-indigo-700">${esc(m.type || 'Meeting')}</span>
-              <span class="text-xs font-bold text-slate-600">${fmtDateShort(m.date)} ${m.startTime ? '• ' + esc(fmtTime(m.startTime)) : ''}</span>
-            </div>
-            ${renderReadinessBadge('meetings', m.id, m.date)}
+          <div class="flex items-start justify-between gap-2">
+            <button type="button" data-open-event="meetings::${esc(m.id)}" class="flex-1 text-left min-w-0">
+              <div class="flex items-center gap-1.5 flex-wrap mb-1">
+                <span class="px-2 py-0.5 rounded-md text-[10px] font-bold text-white" style="background:${accMtg.dot}">${esc(m.type || 'Meeting')}</span>
+                <span class="text-xs font-bold text-slate-700">${fmtDateShort(m.date)}${st ? ' • ' + esc(st) : ''}${et ? '–' + esc(et) : ''}</span>
+                ${dur ? `<span class="px-1.5 py-0.5 rounded bg-white/80 text-[10px] font-bold text-slate-600">${esc(dur)}</span>` : ''}
+                ${m.status ? `<span class="px-1.5 py-0.5 rounded text-[10px] font-bold ${m.status === 'Scheduled' ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-700'}">${esc(m.status)}</span>` : ''}
+              </div>
+              <div class="text-sm font-extrabold text-slate-900">${esc(m.title)}</div>
+              <div class="text-xs text-slate-600 mt-0.5">${esc(m.venue || 'Venue TBD')}${m.organizer ? ' • ' + esc(m.organizer) : ''}</div>
+              ${m.vip ? `<div class="text-[11px] text-slate-600 mt-0.5"><b>Chair / VIP:</b> ${esc(m.vip)}</div>` : ''}
+            </button>
+            <button type="button" data-toggle-bell="meetings::${esc(m.id)}::${esc(m.title)}" title="Toggle Reminder"
+              class="p-2 rounded-xl shrink-0 transition ${bellOn ? 'bg-amber-500 text-white shadow-xs' : 'bg-white/80 text-slate-500 hover:text-indigo-600'}">
+              <i data-lucide="${bellOn ? 'bell-ring' : 'bell'}" class="w-4 h-4"></i>
+            </button>
           </div>
-          <div class="text-sm font-extrabold text-slate-900">${esc(m.title)}</div>
-          <div class="text-xs text-slate-500 mt-0.5">${esc(m.venue || 'Venue TBD')} ${m.organizer ? '• ' + esc(m.organizer) : ''}</div>
-        </button>
-      `).join('') : `
+          <div class="flex items-center justify-between gap-2 pt-1 border-t border-black/5">
+            <div class="flex items-center gap-1.5 flex-wrap">
+              ${scheds.length ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-100 text-indigo-700">${scheds.length}-pt Minute-to-Minute</span>` : ''}
+              ${renderReadinessBadge('meetings', m.id, m.date)}
+            </div>
+            <button type="button" data-open-event="meetings::${esc(m.id)}" class="text-[11px] font-extrabold text-indigo-700 flex items-center gap-0.5">
+              <span>${scheds.length ? 'View Programme' : 'Details & Checklist'}</span>
+              <i data-lucide="chevron-right" class="w-3.5 h-3.5"></i>
+            </button>
+          </div>
+        </div>
+      `; }).join('') : `
         <div class="bg-white rounded-2xl border border-dashed border-slate-300 p-6 text-center space-y-2">
           <div class="text-xs text-slate-500">No GM meetings logged yet.</div>
           ${canEdit('meetings') ? `<button type="button" id="btnEmptyAddMtg" class="px-4 py-2 rounded-xl bg-indigo-600 text-white text-xs font-bold">+ Add First GM Meeting</button>` : ''}
@@ -1694,6 +2270,7 @@ function renderMeetingsView(root) {
       `}
     </div>
   `;
+  bindBackToCalendarBar();
   bindEventCardClicks(root);
   document.getElementById('btnEmptyAddMtg')?.addEventListener('click', () => openAddRecordModal('meetings'));
 }
@@ -1701,28 +2278,52 @@ function renderMeetingsView(root) {
 // ==================== RENDER: PROTOCOL & LINKED ROOMS ====================
 function renderProtocolView(root) {
   const accProt = getModuleAccent('protocol');
+  const focusedId = (ui.focusedCard && ui.focusedCard.module === 'protocol') ? ui.focusedCard.id : null;
   root.innerHTML = `
+    ${renderBackToCalendarBar('protocol')}
     <div class="flex bg-white p-1 rounded-xl border border-slate-200">
       <button type="button" id="btnProtReq" class="flex-1 py-2 rounded-lg text-xs font-bold ${ui.protocolSub === 'requests' ? 'bg-violet-600 text-white' : 'text-slate-600'}">Protocol Duties (${state.protocol.length})</button>
       <button type="button" id="btnProtRooms" class="flex-1 py-2 rounded-lg text-xs font-bold ${ui.protocolSub === 'rooms' ? 'bg-violet-600 text-white' : 'text-slate-600'}">Linked Rooms (${state.rooms.length})</button>
     </div>
     ${ui.protocolSub === 'requests' ? `
       <div class="space-y-2.5">
-        ${state.protocol.length ? [...state.protocol].sort((a,b) => compareByDateTime(a.eventDate, a.startTime, b.eventDate, b.startTime)).map(p => `
-          <button type="button" data-open-event="protocol::${esc(p.id)}"
-            class="w-full text-left rounded-2xl border p-3.5 shadow-xs transition"
+        ${state.protocol.length ? [...state.protocol].sort((a,b) => compareByDateTime(a.eventDate, a.startTime, b.eventDate, b.startTime)).map(p => {
+          const scheds = getSchedulesFor('protocol', p.id);
+          const st = fmtTime(p.startTime);
+          const et = fmtTime(p.endTime);
+          const bellOn = hasReminder('protocol', p.id);
+          const isFocused = focusedId === p.id;
+          return `
+          <div data-card-id="protocol::${esc(p.id)}"
+            class="rounded-2xl border p-3.5 shadow-xs transition space-y-2 ${isFocused ? 'ring-2 ring-indigo-500' : ''}"
             style="background:${accProt.bg};border-color:${accProt.border};border-left:4px solid ${accProt.dot}">
-            <div class="flex items-center justify-between gap-2 mb-1">
-              <div class="flex items-center gap-1.5 flex-wrap">
-                <span class="px-2 py-0.5 rounded-md text-[10px] font-bold bg-violet-100 text-violet-700">${esc(p.category || 'Protocol')}</span>
-                <span class="text-xs font-bold text-slate-600">${fmtDateShort(p.eventDate)} ${p.startTime ? '• ' + esc(fmtTime(p.startTime)) : ''}</span>
-              </div>
-              ${renderReadinessBadge('protocol', p.id, p.eventDate)}
+            <div class="flex items-start justify-between gap-2">
+              <button type="button" data-open-event="protocol::${esc(p.id)}" class="flex-1 text-left min-w-0">
+                <div class="flex items-center gap-1.5 flex-wrap mb-1">
+                  <span class="px-2 py-0.5 rounded-md text-[10px] font-bold text-white" style="background:${accProt.dot}">${esc(p.category || 'Protocol')}</span>
+                  <span class="text-xs font-bold text-slate-700">${fmtDateShort(p.eventDate)}${st ? ' • ' + esc(st) : ''}${et ? '–' + esc(et) : ''}</span>
+                  ${p.status ? `<span class="px-1.5 py-0.5 rounded text-[10px] font-bold ${p.status === 'Scheduled' ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-700'}">${esc(p.status)}</span>` : ''}
+                </div>
+                <div class="text-sm font-extrabold text-slate-900">${esc(p.location || p.category)}</div>
+                <div class="text-xs text-slate-600 mt-0.5">${esc(p.visitors || 'VIP')} (${esc(p.totalPersons || 1)} pax)${p.linkedRoom ? ' • Room: ' + esc(p.linkedRoom) : ''}</div>
+              </button>
+              <button type="button" data-toggle-bell="protocol::${esc(p.id)}::${esc(p.location || p.category)}" title="Toggle Reminder"
+                class="p-2 rounded-xl shrink-0 transition ${bellOn ? 'bg-amber-500 text-white shadow-xs' : 'bg-white/80 text-slate-500 hover:text-indigo-600'}">
+                <i data-lucide="${bellOn ? 'bell-ring' : 'bell'}" class="w-4 h-4"></i>
+              </button>
             </div>
-            <div class="text-sm font-extrabold text-slate-900">${esc(p.location || p.category)}</div>
-            <div class="text-xs text-slate-500 mt-0.5">${esc(p.visitors || 'VIP')} (${esc(p.totalPersons || 1)} pax) ${p.linkedRoom ? '• Room: ' + esc(p.linkedRoom) : ''}</div>
-          </button>
-        `).join('') : `
+            <div class="flex items-center justify-between gap-2 pt-1 border-t border-black/5">
+              <div class="flex items-center gap-1.5 flex-wrap">
+                ${scheds.length ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-100 text-indigo-700">${scheds.length}-pt Schedule</span>` : ''}
+                ${renderReadinessBadge('protocol', p.id, p.eventDate)}
+              </div>
+              <button type="button" data-open-event="protocol::${esc(p.id)}" class="text-[11px] font-extrabold text-indigo-700 flex items-center gap-0.5">
+                <span>${scheds.length ? 'View Programme' : 'Details & Checklist'}</span>
+                <i data-lucide="chevron-right" class="w-3.5 h-3.5"></i>
+              </button>
+            </div>
+          </div>
+        `; }).join('') : `
           <div class="bg-white rounded-2xl border border-dashed border-slate-300 p-6 text-center space-y-2">
             <div class="text-xs text-slate-500">No protocol duties logged yet.</div>
             ${canEdit('protocol') ? `<button type="button" id="btnEmptyAddProt" class="px-4 py-2 rounded-xl bg-violet-600 text-white text-xs font-bold">+ Add Protocol Duty</button>` : ''}
@@ -1744,6 +2345,7 @@ function renderProtocolView(root) {
       </div>
     `}
   `;
+  bindBackToCalendarBar();
   document.getElementById('btnProtReq')?.addEventListener('click', () => { ui.protocolSub = 'requests'; renderApp(); });
   document.getElementById('btnProtRooms')?.addEventListener('click', () => { ui.protocolSub = 'rooms'; renderApp(); });
   document.getElementById('btnEmptyAddProt')?.addEventListener('click', () => openAddRecordModal('protocol'));
@@ -1933,27 +2535,80 @@ function renderMoreModulesView(root) {
 
 // ==================== RENDER: CUSTOM MODULE VIEW ====================
 function renderCustomModuleView(root, mod) {
-  const rows = state.customData[mod.key] || [];
+  const acc = getModuleAccent(mod.key);
+  const rows = [...(state.customData[mod.key] || [])].sort((a, b) => {
+    const dDiff = String(a.date || '').localeCompare(String(b.date || ''));
+    if (dDiff !== 0) return dDiff;
+    return parseTimeMinutes(a.startTime) - parseTimeMinutes(b.startTime);
+  });
+  const focusedId = (ui.focusedCard && ui.focusedCard.module === mod.key) ? ui.focusedCard.id : null;
+  const editable = canEdit(mod.key);
+
   root.innerHTML = `
-    <div class="bg-white rounded-2xl border border-slate-200 p-3.5">
-      <div class="text-sm font-extrabold text-slate-900">${esc(mod.label)}</div>
-      <div class="text-xs text-slate-500">${esc(mod.desc || 'Custom Google Sheet tab: ' + mod.sheetName)}</div>
+    ${renderBackToCalendarBar(mod.key)}
+    <div class="rounded-2xl border p-3.5 flex items-center justify-between gap-2"
+      style="background:${acc.bg};border-color:${acc.border}">
+      <div class="min-w-0">
+        <div class="flex items-center gap-2">
+          <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background:${acc.dot}"></span>
+          <div class="text-sm font-extrabold text-slate-900 truncate">${esc(mod.label)}</div>
+          <span class="px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-white/80" style="color:${acc.text}">${rows.length}</span>
+        </div>
+        <div class="text-xs text-slate-600 mt-0.5">${esc(mod.desc || 'Google Sheet tab: ' + mod.sheetName)}</div>
+      </div>
+      ${editable ? `<button type="button" id="btnAddCustomRow" class="px-3 py-1.5 rounded-xl text-white text-xs font-bold shrink-0 shadow-xs" style="background:${acc.dot}">+ Add</button>` : ''}
     </div>
-    <div class="space-y-2">
-      ${rows.length ? rows.map(r => `
-        <button type="button" data-open-event="${esc(mod.key)}::${esc(r.id)}"
-          class="w-full text-left bg-white rounded-2xl border border-slate-200 p-3.5 shadow-xs">
-          <div class="flex items-center justify-between mb-1">
-            <span class="text-xs font-bold text-slate-500">${fmtDateShort(r.date)}</span>
-            ${renderReadinessBadge(mod.key, r.id, r.date)}
+
+    <div class="space-y-2.5">
+      ${rows.length ? rows.map(r => {
+        const sTime = fmtTime(r.startTime || '');
+        const eTime = fmtTime(r.endTime || '');
+        const dur = fmtDuration(sTime, eTime);
+        const hasRange = r.endDate && r.endDate !== r.date;
+        const dateLabel = hasRange ? `${fmtDateShort(r.date)} → ${fmtDateShort(r.endDate)} (${daysBetweenInclusive(r.date, r.endDate)}d)` : fmtDateShort(r.date);
+        const schedCount = getSchedulesFor(mod.key, r.id).length;
+        const bellOn = hasReminder(mod.key, r.id);
+        const isFocused = focusedId === r.id;
+        return `
+          <div data-card-id="${esc(mod.key)}::${esc(r.id)}"
+            class="rounded-2xl border p-3.5 shadow-xs transition ${isFocused ? 'card-focus-highlight' : ''}"
+            style="background:${acc.bg};border-color:${acc.border};border-left:4px solid ${acc.dot}">
+            <div class="flex items-start justify-between gap-2">
+              <button type="button" data-open-event="${esc(mod.key)}::${esc(r.id)}" class="min-w-0 flex-1 text-left">
+                <div class="flex items-center gap-1.5 flex-wrap mb-1">
+                  ${r.tag ? `<span class="px-2 py-0.5 rounded-md text-[10px] font-bold text-white" style="background:${acc.dot}">${esc(r.tag)}</span>` : ''}
+                  <span class="text-[11px] font-bold" style="color:${acc.text}">${esc(dateLabel)}</span>
+                  ${sTime ? `<span class="text-[11px] font-bold text-slate-700">• ${esc(sTime)}${eTime ? '–' + esc(eTime) : ''}${dur ? ' (' + esc(dur) + ')' : ''}</span>` : ''}
+                  ${r.status ? `<span class="px-1.5 py-0.5 rounded-md text-[10px] font-bold bg-white/80 text-slate-700 border border-slate-200">${esc(r.status)}</span>` : ''}
+                </div>
+                <div class="text-sm font-extrabold text-slate-900">${esc(r.title)}</div>
+                ${r.venue ? `<div class="text-xs text-slate-600 mt-0.5 flex items-center gap-1"><i data-lucide="map-pin" class="w-3 h-3 shrink-0"></i><span>${esc(r.venue)}</span></div>` : ''}
+                ${r.notes ? `<div class="text-xs text-slate-600 mt-1 line-clamp-2">${esc(r.notes)}</div>` : ''}
+                <div class="flex items-center gap-1.5 flex-wrap mt-2">
+                  ${schedCount ? `<span class="px-2 py-0.5 rounded-md text-[10px] font-bold bg-white/90 text-indigo-700 border border-indigo-200">${schedCount}-pt Programme</span>` : ''}
+                  ${renderReadinessBadge(mod.key, r.id, r.date)}
+                </div>
+              </button>
+              <button type="button" data-toggle-bell="${esc(mod.key)}::${esc(r.id)}::${esc(r.title)}"
+                title="${bellOn ? 'Remove reminder' : 'Set reminder'}"
+                class="p-2 rounded-xl border shrink-0 transition ${bellOn ? 'bg-amber-100 border-amber-300 text-amber-700' : 'bg-white/80 border-slate-200 text-slate-400 hover:text-indigo-600'}">
+                <i data-lucide="${bellOn ? 'bell-ring' : 'bell'}" class="w-4 h-4"></i>
+              </button>
+            </div>
           </div>
-          <div class="text-sm font-bold text-slate-900">${esc(r.title)}</div>
-          ${r.notes ? `<div class="text-xs text-slate-500 mt-0.5">${esc(r.notes)}</div>` : ''}
-        </button>
-      `).join('') : `<div class="bg-white rounded-2xl border border-dashed border-slate-300 p-6 text-center text-xs text-slate-500">No entries yet in ${esc(mod.label)}.</div>`}
+        `;
+      }).join('') : `
+        <div class="bg-white rounded-2xl border border-dashed border-slate-300 p-6 text-center space-y-2">
+          <div class="text-xs text-slate-500">No entries yet in <b>${esc(mod.label)}</b>.</div>
+          ${editable ? `<button type="button" id="btnAddCustomEmpty" class="px-3.5 py-2 rounded-xl text-white text-xs font-bold" style="background:${acc.dot}">+ Add First Entry</button>` : ''}
+        </div>
+      `}
     </div>
   `;
+  root.querySelector('#btnAddCustomRow')?.addEventListener('click', () => openAddRecordModal(mod.key));
+  root.querySelector('#btnAddCustomEmpty')?.addEventListener('click', () => openAddRecordModal(mod.key));
   bindEventCardClicks(root);
+  bindBackToCalendarBar(root);
 }
 
 // ==================== RENDER: ADMIN HUB ====================
@@ -2084,25 +2739,136 @@ function openEventDetailModal(modKey, id) {
   const rec = findEventRecord(modKey, id);
   if (!rec) return;
   const tasks = getTasksFor(modKey, id);
+  const schedules = getSchedulesFor(modKey, id);
   const doneCount = tasks.filter(t => t.status === 'Done').length;
   const pct = tasks.length ? Math.round((doneCount / tasks.length) * 100) : 0;
   const title = rec.title || rec.location || rec.category || id;
   const date = rec.date || rec.eventDate || '';
+  const startT = fmtTime(rec.startTime || rec.time || '');
+  const endT = fmtTime(rec.endTime || '');
+  const dur = fmtDuration(startT, endT);
   const presets = CHECKLIST_PRESETS[modKey] || [];
   const editable = canEdit(modKey);
+  const bellOn = hasReminder(modKey, id);
+  const isToday = date === getTodayIso();
+  const nowM = getNowMinutes();
 
-  const metaLines = [];
-  if (date) metaLines.push(`Date: ${fmtDateShort(date)}${rec.startTime || rec.time ? ' • ' + fmtTime(rec.startTime || rec.time) : ''}`);
-  if (rec.venue || rec.location) metaLines.push(`Venue: ${rec.venue || rec.location}`);
-  if (rec.visitors) metaLines.push(`Visitors: ${rec.visitors} (${rec.totalPersons || 1} pax)`);
-  if (rec.linkedRoom) metaLines.push(`Linked Room: ${rec.linkedRoom}`);
-  if (rec.subject) metaLines.push(`Subject: ${rec.subject}`);
-  if (rec.remarks || rec.notes) metaLines.push(`Notes: ${rec.remarks || rec.notes}`);
+  const detailFields = [];
+  const endDateStr = rec.endDate && rec.endDate !== date ? ` → ${fmtDateShort(rec.endDate)} (${daysBetweenInclusive(date, rec.endDate)}d)` : '';
+  if (date || startT) {
+    detailFields.push({ label: 'Date & Timing', val: `${date ? fmtDateShort(date) + endDateStr : ''}${startT ? ' • ' + startT : ''}${endT ? ' – ' + endT : ''}${dur ? ' (' + dur + ')' : ''}` });
+  }
+  if (rec.tag) detailFields.push({ label: 'Category / Tag', val: rec.tag });
+  if (rec.status) detailFields.push({ label: 'Status', val: rec.status });
+  if (rec.venue || rec.location) detailFields.push({ label: 'Venue / Route', val: rec.venue || rec.location });
+  if (rec.organizer) detailFields.push({ label: 'Organizer / Host', val: rec.organizer });
+  if (rec.vip) detailFields.push({ label: 'Chair / VIP / Guests', val: rec.vip });
+  if (rec.attendees) detailFields.push({ label: 'Attendees', val: rec.attendees });
+  if (rec.visitors) detailFields.push({ label: 'Visitors', val: `${rec.visitors} (${rec.totalPersons || 1} pax)` });
+  if (rec.linkedRoom) detailFields.push({ label: 'Linked Room / OGH', val: rec.linkedRoom });
+  if (rec.applicant) detailFields.push({ label: 'Referring Officer', val: rec.applicant });
+  if (rec.subject) detailFields.push({ label: 'Subject', val: rec.subject });
 
   const html = `
-    <div class="bg-slate-50 rounded-2xl p-3 space-y-1 text-xs text-slate-700">
-      ${metaLines.map(l => `<div>${esc(l)}</div>`).join('') || '<div>No additional notes.</div>'}
+    <!-- Quick Reminder Bar -->
+    <div class="flex items-center justify-between gap-2 p-2.5 rounded-2xl border ${bellOn ? 'bg-amber-50 border-amber-200' : 'bg-slate-50 border-slate-200'}">
+      <div class="flex items-center gap-2 min-w-0">
+        <i data-lucide="${bellOn ? 'bell-ring' : 'bell'}" class="w-4 h-4 ${bellOn ? 'text-amber-600' : 'text-slate-500'} shrink-0"></i>
+        <div class="text-xs font-semibold text-slate-700 truncate">
+          ${bellOn ? `Reminder active (${reminders.items[getReminderKey(modKey, id)].leadMins || 30} min before)` : 'No pinned reminder for this event'}
+        </div>
+      </div>
+      <button type="button" id="btnModalToggleBell"
+        class="px-3 py-1.5 rounded-xl text-[11px] font-bold shrink-0 ${bellOn ? 'bg-amber-600 text-white' : 'bg-indigo-600 text-white'}">
+        ${bellOn ? 'Remove' : 'Remind Me'}
+      </button>
     </div>
+
+    <!-- Formatted Event Metadata Card -->
+    <div class="bg-slate-50 rounded-2xl border border-slate-200 p-3 space-y-2">
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+        ${detailFields.map(f => `
+          <div class="bg-white rounded-xl p-2 border border-slate-200/70">
+            <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">${esc(f.label)}</div>
+            <div class="text-xs font-semibold text-slate-800 mt-0.5">${esc(f.val)}</div>
+          </div>
+        `).join('') || '<div class="text-xs text-slate-500">No metadata recorded.</div>'}
+      </div>
+      ${(rec.remarks || rec.notes) ? `
+        <div class="bg-white rounded-xl p-2.5 border border-slate-200/70">
+          <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-0.5">Additional Notes / Reference</div>
+          <div class="text-xs text-slate-700 leading-relaxed whitespace-pre-line">${esc(rec.remarks || rec.notes)}</div>
+        </div>
+      ` : ''}
+    </div>
+
+    <!-- Formatted Minute-to-Minute Programme (Event Schedules Tab) -->
+    ${(modKey !== 'staff' && modKey !== 'blw_calendar' && modKey !== 'nitya') ? `
+      <div class="space-y-2">
+        <div class="flex items-center justify-between">
+          <div class="text-xs font-extrabold uppercase tracking-wider text-slate-700 flex items-center gap-1.5">
+            <i data-lucide="clock" class="w-3.5 h-3.5 text-indigo-600"></i>
+            <span>Minute-to-Minute Programme</span>
+          </div>
+          <span class="text-[11px] font-bold text-indigo-600">${schedules.length} slot${schedules.length === 1 ? '' : 's'}</span>
+        </div>
+
+        ${schedules.length ? `
+          <div class="relative pl-3 border-l-2 border-indigo-200 space-y-2">
+            ${schedules.map(s => {
+              const sStart = fmtTime(s.startTime);
+              const sEnd = fmtTime(s.endTime);
+              const sm = parseTimeMinutes(sStart);
+              const em = sEnd ? parseTimeMinutes(sEnd) : (sm + 5);
+              const isLiveSlot = isToday && sm < 9999 && nowM >= sm && nowM < em;
+              return `
+                <div class="relative rounded-xl border p-2.5 ${isLiveSlot ? 'bg-rose-50 border-rose-300 ring-1 ring-rose-300' : 'bg-white border-slate-200'}">
+                  <span class="absolute -left-[19px] top-3 w-2.5 h-2.5 rounded-full border-2 border-white ${isLiveSlot ? 'bg-rose-600' : 'bg-indigo-500'}"></span>
+                  <div class="flex items-start justify-between gap-2">
+                    <div class="min-w-0 flex-1">
+                      <div class="flex items-center gap-1.5 flex-wrap">
+                        <span class="px-2 py-0.5 rounded-md text-[10px] font-extrabold ${isLiveSlot ? 'bg-rose-600 text-white' : 'bg-indigo-100 text-indigo-800'}">
+                          ${esc(sStart || 'TBD')}${sEnd ? ' – ' + esc(sEnd) : ''}
+                        </span>
+                        ${isLiveSlot ? '<span class="px-1.5 py-0.5 rounded text-[9px] font-extrabold bg-rose-100 text-rose-700 uppercase">Live Now</span>' : ''}
+                        ${s.speaker ? `<span class="text-[11px] font-semibold text-slate-500">${esc(s.speaker)}</span>` : ''}
+                      </div>
+                      <div class="text-xs font-bold text-slate-900 mt-1">${esc(s.activity)}</div>
+                      ${s.notes ? `<div class="text-[11px] text-slate-500 mt-0.5">${esc(s.notes)}</div>` : ''}
+                    </div>
+                    ${editable ? `<button type="button" data-del-sched="${esc(s.id)}" class="p-1 text-slate-400 hover:text-rose-600 shrink-0"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>` : ''}
+                  </div>
+                </div>
+              `;
+            }).join('')}
+          </div>
+        ` : `<div class="text-xs text-slate-400 bg-slate-50 rounded-xl p-2.5 border border-dashed border-slate-200">No minute-to-minute schedule logged yet.</div>`}
+
+        ${editable ? `
+          <details class="bg-slate-50 rounded-xl border border-slate-200 p-2.5">
+            <summary class="text-xs font-bold text-indigo-700 cursor-pointer select-none">+ Add Time Slot to Programme</summary>
+            <form id="addScheduleForm" class="mt-2.5 space-y-2">
+              <div class="grid grid-cols-2 gap-2">
+                <div>
+                  <label class="block text-[10px] font-bold text-slate-500 mb-0.5">Start Time *</label>
+                  <input id="newSchedStart" type="time" required class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs" />
+                </div>
+                <div>
+                  <label class="block text-[10px] font-bold text-slate-500 mb-0.5">End Time</label>
+                  <input id="newSchedEnd" type="time" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs" />
+                </div>
+              </div>
+              <input id="newSchedActivity" type="text" required placeholder="Activity / Agenda item *" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs" />
+              <div class="grid grid-cols-2 gap-2">
+                <input id="newSchedSpeaker" type="text" placeholder="Speaker / Lead (optional)" class="px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs" />
+                <input id="newSchedNotes" type="text" placeholder="Notes / Hindi title (optional)" class="px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs" />
+              </div>
+              <button type="submit" class="w-full py-2 rounded-lg bg-indigo-600 text-white text-xs font-bold">Add Slot to Event Schedules</button>
+            </form>
+          </details>
+        ` : ''}
+      </div>
+    ` : ''}
 
     <!-- Readiness Progress -->
     <div class="space-y-2">
@@ -2165,6 +2931,44 @@ function openEventDetailModal(modKey, id) {
   openModal(title, `${modKey.toUpperCase()} • ${id}`, html);
 
   const body = document.getElementById('modalBody');
+  document.getElementById('btnModalToggleBell')?.addEventListener('click', () => {
+    toggleEventReminder(modKey, id, title);
+    openEventDetailModal(modKey, id);
+  });
+  body.querySelectorAll('[data-del-sched]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const sid = btn.getAttribute('data-del-sched');
+      state.schedules = (state.schedules || []).filter(s => s.id !== sid);
+      saveLocalState();
+      postToGas({ action: 'deleteSchedule', scheduleId: sid });
+      showToast('Schedule slot removed');
+      openEventDetailModal(modKey, id);
+      renderApp();
+    });
+  });
+  document.getElementById('addScheduleForm')?.addEventListener('submit', e => {
+    e.preventDefault();
+    const act = document.getElementById('newSchedActivity').value.trim();
+    const st = document.getElementById('newSchedStart').value;
+    if (!act || !st) return;
+    const existing = getSchedulesFor(modKey, id);
+    const item = {
+      id: nextSeqId('SCH-2026', state.schedules || []),
+      parentModule: modKey, parentId: id, parentTitle: title,
+      seq: existing.length + 1,
+      startTime: st,
+      endTime: document.getElementById('newSchedEnd').value || '',
+      activity: act,
+      speaker: document.getElementById('newSchedSpeaker').value.trim(),
+      notes: document.getElementById('newSchedNotes').value.trim()
+    };
+    state.schedules.push(item);
+    saveLocalState();
+    postToGas({ action: 'upsertSchedule', item });
+    showToast('Time slot added to Event Schedules');
+    openEventDetailModal(modKey, id);
+    renderApp();
+  });
   body.querySelectorAll('[data-modal-toggle-task]').forEach(btn => {
     btn.addEventListener('click', () => {
       const tid = btn.getAttribute('data-modal-toggle-task');
@@ -2298,7 +3102,19 @@ function openAddRecordModal(defaultMod) {
     }
     return `
       <input name="title" required placeholder="Title *" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs" />
-      <input name="date" type="date" value="${presetDate}" required class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs" />
+      <div class="grid grid-cols-2 gap-2">
+        <div><label class="text-[10px] text-slate-500">Start Date *</label><input name="date" type="date" value="${presetDate}" required class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs" /></div>
+        <div><label class="text-[10px] text-slate-500">End Date (optional)</label><input name="endDate" type="date" value="${presetDate}" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs" /></div>
+      </div>
+      <div class="grid grid-cols-2 gap-2">
+        <div><label class="text-[10px] text-slate-500">Start Time (optional)</label><input name="startTime" type="time" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs" /></div>
+        <div><label class="text-[10px] text-slate-500">End Time (optional)</label><input name="endTime" type="time" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs" /></div>
+      </div>
+      <input name="venue" placeholder="Venue / Location (optional)" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs" />
+      <div class="grid grid-cols-2 gap-2">
+        <input name="tag" placeholder="Category / Tag (e.g. Official, Vacation)" class="px-3 py-2 rounded-xl border border-slate-300 text-xs" />
+        <select name="status" class="px-3 py-2 rounded-xl border border-slate-300 text-xs"><option>Scheduled</option><option>Confirmed</option><option>Pending</option><option>Holiday</option><option>Done</option></select>
+      </div>
       <textarea name="notes" rows="2" placeholder="Details / Notes" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs"></textarea>
     `;
   }
@@ -2369,7 +3185,18 @@ function openAddRecordModal(defaultMod) {
         postToGas({ action: 'addRecord', module: 'nitya', record: rec });
       } else {
         if (!state.customData[targetMod]) state.customData[targetMod] = [];
-        const rec = { id: nextSeqId('CST-2026', state.customData[targetMod]), title: obj.title, date: obj.date, notes: obj.notes || '' };
+        const rec = {
+          id: nextSeqId('CST-2026', state.customData[targetMod]),
+          title: obj.title,
+          date: obj.date,
+          endDate: (obj.endDate && obj.endDate >= obj.date) ? obj.endDate : '',
+          startTime: obj.startTime || '',
+          endTime: obj.endTime || '',
+          venue: obj.venue || '',
+          tag: obj.tag || '',
+          status: obj.status || 'Scheduled',
+          notes: obj.notes || ''
+        };
         state.customData[targetMod].push(rec);
         postToGas({ action: 'addRecord', module: targetMod, record: rec });
       }
@@ -2511,6 +3338,19 @@ function bindEventCardClicks(root) {
       openEventDetailModal(modKey, id);
     });
   });
+  root.querySelectorAll('[data-jump-card]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const [modKey, id] = btn.getAttribute('data-jump-card').split('::');
+      jumpToModuleCard(modKey, id);
+    });
+  });
+  root.querySelectorAll('[data-toggle-bell]').forEach(btn => {
+    btn.addEventListener('click', e => {
+      e.stopPropagation();
+      const parts = btn.getAttribute('data-toggle-bell').split('::');
+      toggleEventReminder(parts[0], parts[1], parts.slice(2).join('::'));
+    });
+  });
 }
 
 function bindTodoToggles(root) {
@@ -2576,6 +3416,7 @@ function doGet(e) {
     parentTitle: r['Parent Title'], taskText: r['Task Text'], assignedTo: r['Assigned To'],
     dueDate: fmtIso_(r['Due Date']), status: r['Status'] || 'Pending', notes: r['Notes'] || ''
   }));
+  const allSchedules = readSchedules_(ss);
 
   const payload = {
     users: isAdmin ? users : [me],
@@ -2586,13 +3427,23 @@ function doGet(e) {
     blwHolidays: can('blw_calendar') ? readBlwHolidays_(ss) : [],
     nitya: can('nitya') ? readNitya_(ss) : [],
     checklists: allChecklists.filter(t => can(t.parentModule)),
+    schedules: allSchedules.filter(s => can(s.parentModule)),
     customData: {}
   };
 
   modules.forEach(m => {
     if (['staff','meetings','protocol','blw_calendar','nitya'].indexOf(m.key) === -1 && can(m.key)) {
       payload.customData[m.key] = readSheetObjects_(ss, m.sheetName).map(r => ({
-        id: r['ID'] || '', title: r['Title'] || '', date: fmtIso_(r['Date']), notes: r['Notes'] || ''
+        id: r['ID'] || '',
+        title: r['Title'] || '',
+        date: fmtIso_(r['Date']),
+        endDate: fmtIso_(r['End Date']),
+        startTime: fmtTime_(r['Start Time']),
+        endTime: fmtTime_(r['End Time']),
+        venue: r['Venue / Location'] || '',
+        tag: r['Category / Tag'] || '',
+        status: r['Status'] || '',
+        notes: r['Notes'] || ''
       }));
     }
   });
@@ -2611,6 +3462,16 @@ function doPost(e) {
     const sh = ss.getSheetByName('Action Checklists');
     const t = body.task;
     upsertById_(sh, 1, t.id, [t.id, t.parentModule, t.parentId, t.parentTitle, t.taskText, t.assignedTo, t.dueDate, t.status, t.notes]);
+  } else if (body.action === 'deleteChecklist') {
+    deleteById_(ss.getSheetByName('Action Checklists'), 1, body.taskId);
+  } else if (body.action === 'upsertSchedule') {
+    const sh = ss.getSheetByName('Event Schedules');
+    if (sh) {
+      const s = body.item;
+      upsertById_(sh, 1, s.id, [s.id, s.parentModule, s.parentId, s.parentTitle, s.seq, "'" + (s.startTime || ''), "'" + (s.endTime || ''), s.activity, s.speaker, s.notes]);
+    }
+  } else if (body.action === 'deleteSchedule') {
+    deleteById_(ss.getSheetByName('Event Schedules'), 1, body.scheduleId);
   } else if (body.action === 'updateNityaStatus') {
     const sh = ss.getSheetByName('Nitya');
     const vals = sh.getDataRange().getValues();
@@ -2627,7 +3488,7 @@ function doPost(e) {
     upsertById_(sh, 1, m.key, [m.key, m.label, m.sheetName, m.icon || 'folder', m.active ? 'Yes' : 'No', m.desc || '']);
     if (!ss.getSheetByName(m.sheetName)) {
       const ns = ss.insertSheet(m.sheetName);
-      ns.appendRow(['ID', 'Title', 'Date', 'Notes']);
+      ns.appendRow(['ID', 'Title', 'Date', 'End Date', 'Start Time', 'End Time', 'Venue / Location', 'Category / Tag', 'Status', 'Notes']);
       ns.setFrozenRows(1);
     }
   } else if (body.action === 'addRecord') {
@@ -2641,6 +3502,18 @@ function appendModuleRecord_(ss, mod, r) {
   else if (mod === 'meetings') ss.getSheetByName('Meetings & Events').appendRow([r.id, r.type, r.title, r.date, r.startTime, '', r.venue, r.organizer, '', '', '', r.status, r.source, r.remarks]);
   else if (mod === 'protocol') ss.getSheetByName('Protocol Requests').appendRow([r.id, r.category, r.eventDate, r.startTime, '', r.location, r.visitors, r.totalPersons, '', '', '', '', '', r.linkedRoom, r.status, '', '', r.source, r.remarks]);
   else if (mod === 'nitya') ss.getSheetByName('Nitya').appendRow([r.id, r.entryType, r.title, r.subject, r.date, r.time, r.priority, r.status, r.location, r.source, r.notes]);
+  else {
+    const m = readModules_(ss).find(x => x.key === mod);
+    if (m) {
+      let sh = ss.getSheetByName(m.sheetName);
+      if (!sh) {
+        sh = ss.insertSheet(m.sheetName);
+        sh.appendRow(['ID', 'Title', 'Date', 'End Date', 'Start Time', 'End Time', 'Venue / Location', 'Category / Tag', 'Status', 'Notes']);
+        sh.setFrozenRows(1);
+      }
+      sh.appendRow([r.id || '', r.title || '', r.date || '', r.endDate || '', "'" + (r.startTime || ''), "'" + (r.endTime || ''), r.venue || '', r.tag || '', r.status || '', r.notes || '']);
+    }
+  }
 }
 
 function upsertById_(sh, idCol, idVal, rowArr) {
@@ -2649,6 +3522,14 @@ function upsertById_(sh, idCol, idVal, rowArr) {
     if (String(vals[i][idCol - 1]) === String(idVal)) { sh.getRange(i + 1, 1, 1, rowArr.length).setValues([rowArr]); return; }
   }
   sh.appendRow(rowArr);
+}
+
+function deleteById_(sh, idCol, idVal) {
+  if (!sh) return;
+  const vals = sh.getDataRange().getValues();
+  for (let i = vals.length - 1; i >= 1; i--) {
+    if (String(vals[i][idCol - 1]) === String(idVal)) { sh.deleteRow(i + 1); return; }
+  }
 }
 
 function readSheetObjects_(ss, name) {
@@ -2686,16 +3567,30 @@ function readStaff_(ss) {
 
 function readMeetings_(ss) {
   return readSheetObjects_(ss, 'Meetings & Events').map(r => ({
-    id: r['Event ID'], type: r['Type'], title: r['Title'], date: fmtIso_(r['Date']), startTime: fmtTime_(r['Start Time']),
-    venue: r['Venue / Room'], organizer: r['Organizer / Host'], status: r['Status'], source: r['Source / Channel'], remarks: r['Remarks / Agenda / Dress Code']
+    id: r['Event ID'], type: r['Type'], title: r['Title'], date: fmtIso_(r['Date']),
+    startTime: fmtTime_(r['Start Time']), endTime: fmtTime_(r['End Time']),
+    venue: r['Venue / Room'], organizer: r['Organizer / Host'],
+    attendees: r['Target Attendees / Audience'] || '', vip: r['VIP / Chief Guest'] || '',
+    linkedRoom: r['Linked Room / Protocol Ref'] || '',
+    status: r['Status'], source: r['Source / Channel'], remarks: r['Remarks / Agenda / Dress Code']
   }));
 }
 
 function readProtocol_(ss) {
   return readSheetObjects_(ss, 'Protocol Requests').map(r => ({
-    id: r['Protocol ID'], category: r['Category'], eventDate: fmtIso_(r['Event Date']), startTime: fmtTime_(r['Start Time']),
+    id: r['Protocol ID'], category: r['Category'], eventDate: fmtIso_(r['Event Date']),
+    startTime: fmtTime_(r['Start Time']), endTime: fmtTime_(r['End Time']),
     location: r['Location / Venue / Temple'], visitors: r['Visitor / Devotee Names'], totalPersons: Number(r['Total Persons'] || 1),
+    applicant: r['Applicant / Referring Officer'] || '', assignedStaff: r['Assigned Staff / Nodal Officer'] || '',
     linkedRoom: r['Linked Room / OGH Ref'], status: r['Status'], source: r['Source / Channel'], remarks: r['Remarks / Itinerary Details']
+  }));
+}
+
+function readSchedules_(ss) {
+  return readSheetObjects_(ss, 'Event Schedules').map(r => ({
+    id: r['Schedule ID'], parentModule: r['Parent Module'], parentId: r['Parent ID'], parentTitle: r['Parent Title'],
+    seq: Number(r['Seq'] || 0), startTime: fmtTime_(r['Start Time']), endTime: fmtTime_(r['End Time']),
+    activity: r['Activity / Item'] || '', speaker: r['Speaker / Lead'] || '', notes: r['Notes'] || ''
   }));
 }
 
@@ -2737,6 +3632,7 @@ function renderApp() {
   if (!currentUser) return;
   renderHeader();
   renderBottomNav();
+  renderUpcomingAlertsBanner();
   const root = document.getElementById('mainContent');
 
   if (activeView === 'calendar') renderCalendarView(root);
@@ -2798,6 +3694,7 @@ function initPwa() {
 document.addEventListener('DOMContentLoaded', () => {
   loadLocalState();
   loadPrefs();
+  loadReminders();
   applyDisplayPrefs();
   try { ui.calFolded = localStorage.getItem(CAL_FOLDED_KEY) === '1'; } catch (e) {}
   initPwa();
@@ -2809,7 +3706,10 @@ document.addEventListener('DOMContentLoaded', () => {
     prefs.theme = prefs.theme === 'dark' ? 'light' : 'dark';
     savePrefs(); applyDisplayPrefs(); if (currentUser) renderApp(); else lucide.createIcons();
   });
+  document.getElementById('btnRemindersQuick').addEventListener('click', openRemindersModal);
   document.getElementById('btnDisplaySettings').addEventListener('click', openDisplaySettingsModal);
+  if (reminderTimerId) clearInterval(reminderTimerId);
+  reminderTimerId = setInterval(checkAndFireReminders, 30000);
   document.getElementById('btnCloseFilterDrawer').addEventListener('click', closeFilterDrawer);
   document.getElementById('btnDrawerDone').addEventListener('click', closeFilterDrawer);
   document.getElementById('filterDrawerOverlay').addEventListener('click', e => { if (e.target.id === 'filterDrawerOverlay') closeFilterDrawer(); });
