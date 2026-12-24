@@ -51,7 +51,7 @@
     <form id="loginForm" class="space-y-3.5">
       <div>
         <label for="loginUsername" class="block text-xs font-semibold text-slate-600 mb-1">Username</label>
-        <input id="loginUsername" type="text" autocomplete="username" placeholder="e.g. secy_gm" required
+        <input id="loginUsername" type="text" autocomplete="username" placeholder="Enter username" required
           class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
       </div>
       <div>
@@ -65,13 +65,9 @@
       </button>
     </form>
 
-    <div class="mt-5 pt-4 border-t border-slate-100">
-      <p class="text-[11px] font-semibold text-slate-400 uppercase tracking-wider mb-2">Quick Fill Account</p>
-      <div id="quickUserChips" class="flex flex-wrap gap-1.5"></div>
-      <p class="text-[11px] text-slate-400 mt-3 leading-relaxed">
-        Starter Admin: <span class="font-semibold text-slate-600">secy_gm</span> / PIN <span class="font-semibold text-slate-600">1234</span>. Change PIN after first login under Admin.
-      </p>
-    </div>
+    <p class="text-[11px] text-slate-400 text-center mt-4">
+      Sign in once — your session stays active on this device until you sign out.
+    </p>
   </div>
 </div>
 
@@ -147,6 +143,7 @@ const TODAY_ISO = getTodayIso();
 const STORAGE_KEY = 'blw_command_hub_v3_state';
 const GAS_URL_KEY = 'blw_command_hub_gas_url';
 const SESSION_KEY = 'blw_command_hub_session';
+const CAL_FOLDED_KEY = 'blw_command_hub_cal_folded';
 const DEFAULT_GAS_URL = 'https://script.google.com/macros/s/AKfycbzZ3MWJuawBcfwxXOpMI-LZ1qncIhHmUZBQePCE-rzCK_hGl9OeqOqjIZ5FRyoaoAX9/exec';
 
 const CORE_MODULES = [
@@ -286,6 +283,7 @@ let currentUser = null;
 let activeView = 'calendar';
 let ui = {
   calMode: 'month', // 'month' | 'agenda'
+  calFolded: false,
   calYear: new Date().getFullYear(),
   calMonth: new Date().getMonth(),
   selectedDate: TODAY_ISO,
@@ -424,6 +422,53 @@ function fmtTime(val) {
   return str;
 }
 
+function parseTimeMinutes(val) {
+  if (val === null || val === undefined) return Number.POSITIVE_INFINITY;
+  const str = String(val).trim();
+  if (!str) return Number.POSITIVE_INFINITY;
+  // Handle Google Sheets Date/ISO time strings like "1899-12-30T05:23:50.000Z"
+  if (/^\d{4}-\d{2}-\d{2}T/.test(str)) {
+    const d = new Date(str);
+    if (!isNaN(d.getTime())) {
+      try {
+        const parts = new Intl.DateTimeFormat('en-GB', {
+          timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit', hour12: false
+        }).formatToParts(d);
+        const hh = Number(parts.find(p => p.type === 'hour')?.value || 0);
+        const mm = Number(parts.find(p => p.type === 'minute')?.value || 0);
+        return (hh === 24 ? 0 : hh) * 60 + mm;
+      } catch (e) {
+        return d.getHours() * 60 + d.getMinutes();
+      }
+    }
+  }
+  // Handle 12-hour strings like "10:30 AM" or "05:00 PM"
+  const m12 = str.match(/^(\d{1,2}):(\d{2})(?::\d{2})?\s*(AM|PM)$/i);
+  if (m12) {
+    let h = Number(m12[1]) % 12;
+    if (m12[3].toUpperCase() === 'PM') h += 12;
+    return h * 60 + Number(m12[2]);
+  }
+  // Handle 24-hour strings like "5:00", "10:45", "15:30:00"
+  const m24 = str.match(/^(\d{1,2}):(\d{2})(?::\d{2})?$/);
+  if (m24) {
+    return Number(m24[1]) * 60 + Number(m24[2]);
+  }
+  return Number.POSITIVE_INFINITY;
+}
+
+function compareByDateTime(dateA, timeA, dateB, timeB) {
+  const dCmp = (dateA || '9999-99-99').localeCompare(dateB || '9999-99-99');
+  if (dCmp !== 0) return dCmp;
+  return parseTimeMinutes(timeA) - parseTimeMinutes(timeB);
+}
+
+function shiftIsoDate(iso, deltaDays) {
+  const parts = (iso || TODAY_ISO).split('-');
+  const d = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]) + deltaDays);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
 function fmtDayName(iso) {
   if (!iso) return '';
   const parts = iso.split('-');
@@ -489,7 +534,14 @@ async function syncFromGas(showFeedback = true) {
     const res = await fetch(`${url}?${qs.toString()}`);
     if (!res.ok) throw new Error('HTTP ' + res.status);
     const data = await res.json();
-    if (data.error) throw new Error(data.error);
+    if (data.error) {
+      if (String(data.error).toLowerCase().includes('unauthorized') && currentUser) {
+        signOut();
+        showToast('Session expired — please sign in again');
+        return false;
+      }
+      throw new Error(data.error);
+    }
     if (Array.isArray(data.users) && data.users.length) state.users = data.users;
     if (Array.isArray(data.modules) && data.modules.length) state.modules = data.modules;
     if (Array.isArray(data.staff)) state.staff = data.staff;
@@ -540,23 +592,55 @@ function updateSyncBanner(text, badge) {
   bdg.textContent = badge;
 }
 
-// ==================== AUTH FLOW ====================
-function renderQuickUserChips() {
-  const wrap = document.getElementById('quickUserChips');
-  const activeUsers = state.users.filter(u => u.active);
-  wrap.innerHTML = activeUsers.map(u => `
-    <button type="button" data-quick-user="${esc(u.username)}"
-      class="px-2.5 py-1 rounded-full bg-slate-100 hover:bg-indigo-100 hover:text-indigo-700 text-slate-700 text-xs font-semibold transition">
-      ${esc(u.displayName)} (${esc(u.role)})
-    </button>
-  `).join('');
-  wrap.querySelectorAll('[data-quick-user]').forEach(btn => {
-    btn.addEventListener('click', () => {
-      const uname = btn.getAttribute('data-quick-user');
-      document.getElementById('loginUsername').value = uname;
-      document.getElementById('loginPin').focus();
-    });
-  });
+// ==================== AUTH FLOW & PERSISTENT SESSION ====================
+function saveSession(user) {
+  try {
+    localStorage.setItem(SESSION_KEY, JSON.stringify({
+      username: user.username,
+      pin: user.pin,
+      user
+    }));
+  } catch (e) {}
+}
+
+function setLandingViewForUser(user) {
+  const permitted = getPermittedModules();
+  if (permitted.length >= 2) {
+    activeView = 'calendar';
+  } else if (permitted.length === 1) {
+    activeView = permitted[0].key;
+  } else if (user.role === 'Admin') {
+    activeView = 'admin';
+  } else {
+    activeView = 'calendar';
+  }
+}
+
+function restoreSession() {
+  try {
+    const raw = localStorage.getItem(SESSION_KEY);
+    if (!raw) return false;
+    const saved = JSON.parse(raw);
+    if (!saved || !saved.username || !saved.pin) return false;
+    const uname = String(saved.username).trim().toLowerCase();
+    const pin = String(saved.pin).trim();
+    const matched = state.users.find(u => u.active && u.username.toLowerCase() === uname && String(u.pin) === pin)
+      || (saved.user && saved.user.active ? saved.user : null);
+    if (!matched) {
+      localStorage.removeItem(SESSION_KEY);
+      return false;
+    }
+    currentUser = matched;
+    setLandingViewForUser(matched);
+    document.getElementById('authScreen').classList.add('hidden');
+    document.getElementById('appShell').classList.remove('hidden');
+    updateSyncBanner('Restored session — syncing...', 'SYNCING');
+    renderApp();
+    syncFromGas(false);
+    return true;
+  } catch (e) {
+    return false;
+  }
 }
 
 async function handleLogin(e) {
@@ -618,20 +702,8 @@ async function handleLogin(e) {
   }
 
   currentUser = matched;
-  try { localStorage.setItem(SESSION_KEY, JSON.stringify({ username: matched.username })); } catch (e) {}
-
-  // Role-scoped smart landing page:
-  // 2+ permitted modules -> Unified Calendar; 1 permitted module -> that module directly
-  const permitted = getPermittedModules();
-  if (permitted.length >= 2) {
-    activeView = 'calendar';
-  } else if (permitted.length === 1) {
-    activeView = permitted[0].key;
-  } else if (currentUser.role === 'Admin') {
-    activeView = 'admin';
-  } else {
-    activeView = 'calendar';
-  }
+  saveSession(matched);
+  setLandingViewForUser(matched);
 
   document.getElementById('authScreen').classList.add('hidden');
   document.getElementById('appShell').classList.remove('hidden');
@@ -644,8 +716,8 @@ function signOut() {
   try { localStorage.removeItem(SESSION_KEY); } catch (e) {}
   document.getElementById('appShell').classList.add('hidden');
   document.getElementById('authScreen').classList.remove('hidden');
+  document.getElementById('loginUsername').value = '';
   document.getElementById('loginPin').value = '';
-  renderQuickUserChips();
   lucide.createIcons();
 }
 
@@ -856,22 +928,45 @@ function renderCalendarView(root) {
     const dayEvents = getEventsForDate(ui.selectedDate);
     html += `
       <div class="bg-white rounded-2xl border border-slate-200 p-3 shadow-xs">
-        <div class="flex items-center justify-between mb-2.5">
-          <button type="button" id="btnPrevMonth" class="p-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700"><i data-lucide="chevron-left" class="w-4 h-4"></i></button>
-          <div class="text-sm font-extrabold text-slate-900">${monthNames[ui.calMonth]} ${ui.calYear}</div>
-          <button type="button" id="btnNextMonth" class="p-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700"><i data-lucide="chevron-right" class="w-4 h-4"></i></button>
+        <div class="flex items-center justify-between gap-2 ${ui.calFolded ? '' : 'mb-2.5'}">
+          ${ui.calFolded ? `
+            <div class="flex items-center gap-1.5 min-w-0">
+              <button type="button" id="btnPrevDay" title="Previous Day" class="p-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 shrink-0"><i data-lucide="chevron-left" class="w-4 h-4"></i></button>
+              <button type="button" id="btnToggleCalFold" class="flex items-center gap-1.5 px-2.5 py-1 rounded-lg hover:bg-slate-100 text-sm font-extrabold text-slate-900 truncate transition">
+                <i data-lucide="calendar" class="w-4 h-4 text-indigo-600 shrink-0"></i>
+                <span class="truncate">${fmtDayName(ui.selectedDate)}, ${fmtDateShort(ui.selectedDate)}</span>
+              </button>
+              <button type="button" id="btnNextDay" title="Next Day" class="p-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 shrink-0"><i data-lucide="chevron-right" class="w-4 h-4"></i></button>
+            </div>
+            <button type="button" id="btnToggleCalFoldIcon" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-[11px] font-bold shrink-0 transition">
+              <span>Show</span>
+              <i data-lucide="chevron-down" class="w-3.5 h-3.5"></i>
+            </button>
+          ` : `
+            <button type="button" id="btnPrevMonth" title="Previous Month" class="p-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700"><i data-lucide="chevron-left" class="w-4 h-4"></i></button>
+            <button type="button" id="btnToggleCalFold" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg hover:bg-slate-100 text-sm font-extrabold text-slate-900 transition">
+              <span>${monthNames[ui.calMonth]} ${ui.calYear}</span>
+              <i data-lucide="chevron-up" class="w-4 h-4 text-slate-400"></i>
+            </button>
+            <div class="flex items-center gap-1">
+              <button type="button" id="btnToggleCalFoldIcon" title="Fold Calendar" class="px-2 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-600 text-[11px] font-bold transition">Fold</button>
+              <button type="button" id="btnNextMonth" title="Next Month" class="p-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700"><i data-lucide="chevron-right" class="w-4 h-4"></i></button>
+            </div>
+          `}
         </div>
-        <div class="grid grid-cols-7 gap-1 text-center text-[10px] font-bold text-slate-400 mb-1">
-          <div class="text-rose-500">SUN</div><div>MON</div><div>TUE</div><div>WED</div><div>THU</div><div>FRI</div><div>SAT</div>
-        </div>
-        <div class="grid grid-cols-7 gap-1">${cells}</div>
-        <div class="flex flex-wrap items-center gap-2.5 mt-3 pt-2 border-t border-slate-100 text-[10px] text-slate-500">
-          ${canView('blw_calendar') ? `<span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-rose-500"></span>GH</span><span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-emerald-500"></span>RH</span>` : ''}
-          ${canView('meetings') ? `<span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-indigo-600"></span>GM</span>` : ''}
-          ${canView('protocol') ? `<span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-violet-600"></span>Protocol</span>` : ''}
-          ${canView('staff') ? `<span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-amber-500"></span>Staff</span>` : ''}
-          ${canView('nitya') ? `<span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-pink-500"></span>Nitya</span>` : ''}
-        </div>
+        ${ui.calFolded ? '' : `
+          <div class="grid grid-cols-7 gap-1 text-center text-[10px] font-bold text-slate-400 mb-1">
+            <div class="text-rose-500">SUN</div><div>MON</div><div>TUE</div><div>WED</div><div>THU</div><div>FRI</div><div>SAT</div>
+          </div>
+          <div class="grid grid-cols-7 gap-1">${cells}</div>
+          <div class="flex flex-wrap items-center gap-2.5 mt-3 pt-2 border-t border-slate-100 text-[10px] text-slate-500">
+            ${canView('blw_calendar') ? `<span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-rose-500"></span>GH</span><span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-emerald-500"></span>RH</span>` : ''}
+            ${canView('meetings') ? `<span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-indigo-600"></span>GM</span>` : ''}
+            ${canView('protocol') ? `<span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-violet-600"></span>Protocol</span>` : ''}
+            ${canView('staff') ? `<span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-amber-500"></span>Staff</span>` : ''}
+            ${canView('nitya') ? `<span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-pink-500"></span>Nitya</span>` : ''}
+          </div>
+        `}
       </div>
 
       <!-- Selected Day Agenda -->
@@ -908,6 +1003,25 @@ function renderCalendarView(root) {
     if (ui.calMonth === 11) { ui.calMonth = 0; ui.calYear++; } else { ui.calMonth++; }
     renderApp();
   });
+  const toggleCalFold = () => {
+    ui.calFolded = !ui.calFolded;
+    try { localStorage.setItem(CAL_FOLDED_KEY, ui.calFolded ? '1' : '0'); } catch (e) {}
+    renderApp();
+  };
+  document.getElementById('btnToggleCalFold')?.addEventListener('click', toggleCalFold);
+  document.getElementById('btnToggleCalFoldIcon')?.addEventListener('click', toggleCalFold);
+  document.getElementById('btnPrevDay')?.addEventListener('click', () => {
+    ui.selectedDate = shiftIsoDate(ui.selectedDate, -1);
+    const p = ui.selectedDate.split('-');
+    ui.calYear = Number(p[0]); ui.calMonth = Number(p[1]) - 1;
+    renderApp();
+  });
+  document.getElementById('btnNextDay')?.addEventListener('click', () => {
+    ui.selectedDate = shiftIsoDate(ui.selectedDate, 1);
+    const p = ui.selectedDate.split('-');
+    ui.calYear = Number(p[0]); ui.calMonth = Number(p[1]) - 1;
+    renderApp();
+  });
   root.querySelectorAll('[data-layer]').forEach(btn => {
     btn.addEventListener('click', () => { ui.calLayer = btn.getAttribute('data-layer'); renderApp(); });
   });
@@ -924,7 +1038,13 @@ function renderDayEventCards(events) {
   }
   const holidays = events.filter(e => e.module === 'blw_calendar');
   const staffOut = events.filter(e => e.module === 'staff');
-  const others = events.filter(e => e.module !== 'blw_calendar' && e.module !== 'staff');
+  const others = events
+    .filter(e => e.module !== 'blw_calendar' && e.module !== 'staff')
+    .sort((a, b) => {
+      const tDiff = parseTimeMinutes(a.time) - parseTimeMinutes(b.time);
+      if (tDiff !== 0) return tDiff;
+      return String(a.title || '').localeCompare(String(b.title || ''));
+    });
 
   let out = '';
   // Holiday banners
@@ -1125,7 +1245,7 @@ function renderMeetingsView(root) {
       <span class="text-lg font-extrabold text-indigo-700">${state.meetings.length}</span>
     </div>
     <div class="space-y-2.5">
-      ${state.meetings.length ? state.meetings.sort((a,b) => (a.date||'').localeCompare(b.date||'')).map(m => `
+      ${state.meetings.length ? [...state.meetings].sort((a,b) => compareByDateTime(a.date, a.startTime, b.date, b.startTime)).map(m => `
         <button type="button" data-open-event="meetings::${esc(m.id)}"
           class="w-full text-left bg-white rounded-2xl border border-slate-200 p-3.5 shadow-xs hover:border-indigo-300 transition">
           <div class="flex items-center justify-between gap-2 mb-1">
@@ -1159,7 +1279,7 @@ function renderProtocolView(root) {
     </div>
     ${ui.protocolSub === 'requests' ? `
       <div class="space-y-2.5">
-        ${state.protocol.length ? state.protocol.sort((a,b) => (a.eventDate||'').localeCompare(b.eventDate||'')).map(p => `
+        ${state.protocol.length ? [...state.protocol].sort((a,b) => compareByDateTime(a.eventDate, a.startTime, b.eventDate, b.startTime)).map(p => `
           <button type="button" data-open-event="protocol::${esc(p.id)}"
             class="w-full text-left bg-white rounded-2xl border border-slate-200 p-3.5 shadow-xs hover:border-violet-300 transition">
             <div class="flex items-center justify-between gap-2 mb-1">
@@ -1274,7 +1394,7 @@ function renderNityaView(root) {
   const hwAll = state.nitya.filter(n => n.entryType === 'Homework');
   const hwPending = hwAll.filter(n => n.status !== 'Done');
   const hwList = ui.nityaShowDone ? hwAll : hwPending;
-  const events = state.nitya.filter(n => n.entryType !== 'Homework').sort((a,b) => (a.date||'').localeCompare(b.date||''));
+  const events = state.nitya.filter(n => n.entryType !== 'Homework').sort((a,b) => compareByDateTime(a.date, a.time, b.date, b.time));
 
   root.innerHTML = `
     <div class="bg-gradient-to-r from-pink-600 to-rose-500 text-white rounded-2xl p-3.5 shadow-sm flex items-center justify-between">
@@ -1919,7 +2039,7 @@ function openUserModal(existing) {
     };
     const idx = state.users.findIndex(x => x.id === u.id);
     if (idx >= 0) state.users[idx] = updated; else state.users.push(updated);
-    if (currentUser && currentUser.id === updated.id) currentUser = updated;
+    if (currentUser && currentUser.id === updated.id) { currentUser = updated; saveSession(updated); }
     saveLocalState();
     postToGas({ action: 'upsertUser', user: updated });
     closeModal();
@@ -2247,8 +2367,8 @@ function initPwa() {
 
 document.addEventListener('DOMContentLoaded', () => {
   loadLocalState();
+  try { ui.calFolded = localStorage.getItem(CAL_FOLDED_KEY) === '1'; } catch (e) {}
   initPwa();
-  renderQuickUserChips();
   document.getElementById('loginForm').addEventListener('submit', handleLogin);
   document.getElementById('btnSignOut').addEventListener('click', signOut);
   document.getElementById('btnSyncNow').addEventListener('click', () => syncFromGas(true));
@@ -2256,6 +2376,7 @@ document.addEventListener('DOMContentLoaded', () => {
   document.getElementById('btnQuickAdd').addEventListener('click', () => openAddRecordModal(activeView));
   document.getElementById('btnCloseModal').addEventListener('click', closeModal);
   document.getElementById('modalOverlay').addEventListener('click', e => { if (e.target.id === 'modalOverlay') closeModal(); });
+  restoreSession();
   lucide.createIcons();
 });
 </script>
