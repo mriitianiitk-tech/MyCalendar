@@ -1,0 +1,2172 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>BLW Calendar & Readiness Hub</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    * { font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif; -webkit-tap-highlight-color: transparent; }
+    body { background: #f1f5f9; color: #0f172a; overscroll-behavior-y: contain; }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    .safe-bottom { padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 4.75rem); }
+    .sheet-modal { animation: slideUp 0.2s ease-out; }
+    @keyframes slideUp { from { transform: translateY(24px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+    .cal-cell { min-height: 46px; }
+  </style>
+</head>
+<body class="min-h-screen antialiased">
+
+<!-- Toast Banner -->
+<div id="toast" class="fixed top-4 left-1/2 -translate-x-1/2 z-[100] hidden px-4 py-2.5 rounded-full bg-slate-900 text-white text-xs font-semibold shadow-xl flex items-center gap-2 max-w-[92vw]">
+  <span id="toastText">Saved</span>
+</div>
+
+<!-- ==================== SIGN-IN SCREEN ==================== -->
+<div id="authScreen" class="min-h-screen flex flex-col justify-center px-4 py-8 bg-gradient-to-b from-slate-900 via-indigo-950 to-slate-900">
+  <div class="w-full max-w-sm mx-auto bg-white rounded-3xl shadow-2xl p-6 border border-slate-200">
+    <div class="flex items-center gap-3 mb-5">
+      <div class="w-12 h-12 rounded-2xl bg-indigo-600 text-white flex items-center justify-center shadow-md shrink-0">
+        <i data-lucide="calendar-check-2" class="w-6 h-6"></i>
+      </div>
+      <div>
+        <h1 class="text-lg font-extrabold text-slate-900 leading-tight">BLW Command Hub</h1>
+        <p class="text-xs text-slate-500">Calendar, Readiness &amp; Family Sync</p>
+      </div>
+    </div>
+
+    <form id="loginForm" class="space-y-3.5">
+      <div>
+        <label for="loginUsername" class="block text-xs font-semibold text-slate-600 mb-1">Username</label>
+        <input id="loginUsername" type="text" autocomplete="username" placeholder="e.g. secy_gm" required
+          class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+      </div>
+      <div>
+        <label for="loginPin" class="block text-xs font-semibold text-slate-600 mb-1">4-Digit PIN</label>
+        <input id="loginPin" type="password" inputmode="numeric" maxlength="6" placeholder="••••" required
+          class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm tracking-widest focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+      </div>
+      <div id="loginError" class="hidden text-xs font-medium text-rose-600 bg-rose-50 border border-rose-200 rounded-xl px-3 py-2"></div>
+      <button id="btnSignInSubmit" type="submit" class="w-full py-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 active:scale-[0.99] text-white text-sm font-bold shadow-md transition">
+        Sign In
+      </button>
+    </form>
+
+    <div class="mt-5 pt-4 border-t border-slate-100">
+      <p class="text-[11px] font-semibold text-slate-400 uppercase tracking-wider mb-2">Quick Fill Account</p>
+      <div id="quickUserChips" class="flex flex-wrap gap-1.5"></div>
+      <p class="text-[11px] text-slate-400 mt-3 leading-relaxed">
+        Starter Admin: <span class="font-semibold text-slate-600">secy_gm</span> / PIN <span class="font-semibold text-slate-600">1234</span>. Change PIN after first login under Admin.
+      </p>
+    </div>
+  </div>
+</div>
+
+<!-- ==================== MAIN APP SHELL ==================== -->
+<div id="appShell" class="hidden min-h-screen flex flex-col max-w-2xl mx-auto bg-slate-50 shadow-sm relative">
+  <!-- Sticky Top Header -->
+  <header class="sticky top-0 z-30 bg-white/95 backdrop-blur border-b border-slate-200 px-3.5 py-2.5">
+    <div class="flex items-center justify-between gap-2">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <div class="w-9 h-9 rounded-xl bg-indigo-600 text-white flex items-center justify-center shrink-0">
+          <i data-lucide="calendar-check-2" class="w-5 h-5"></i>
+        </div>
+        <div class="min-w-0">
+          <h1 id="headerTitle" class="text-sm font-extrabold text-slate-900 truncate">BLW Command Hub</h1>
+          <p id="headerSubtitle" class="text-[11px] text-slate-500 truncate">Secy to GM BLW • Admin</p>
+        </div>
+      </div>
+      <div class="flex items-center gap-1.5 shrink-0">
+        <button id="btnSyncNow" type="button" title="Sync with Google Sheet"
+          class="p-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 transition">
+          <i data-lucide="refresh-cw" class="w-4 h-4"></i>
+        </button>
+        <button id="btnQuickAdd" type="button"
+          class="hidden px-3 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold flex items-center gap-1 shadow-sm transition">
+          <i data-lucide="plus" class="w-3.5 h-3.5"></i><span>Add</span>
+        </button>
+        <button id="btnSignOut" type="button" title="Sign Out"
+          class="p-2 rounded-xl bg-slate-100 hover:bg-rose-100 hover:text-rose-700 text-slate-600 transition">
+          <i data-lucide="log-out" class="w-4 h-4"></i>
+        </button>
+      </div>
+    </div>
+    <div id="syncStatusBar" class="hidden mt-1.5 text-[11px] px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-700 font-medium flex items-center justify-between">
+      <span id="syncStatusText">Synced</span>
+      <span id="syncModeBadge" class="text-[10px] font-bold uppercase tracking-wide"></span>
+    </div>
+  </header>
+
+  <!-- Main Scrollable View Container -->
+  <main id="mainContent" class="flex-1 px-3.5 pt-3 safe-bottom space-y-3.5"></main>
+
+  <!-- Fixed Smartphone Bottom Navigation -->
+  <nav id="bottomNav" class="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-2xl z-40 bg-white/95 backdrop-blur border-t border-slate-200 px-1.5 py-1.5 flex items-center justify-around shadow-lg"></nav>
+</div>
+
+<!-- ==================== REUSABLE BOTTOM-SHEET MODAL ==================== -->
+<div id="modalOverlay" class="fixed inset-0 z-50 hidden bg-slate-900/55 backdrop-blur-[2px] flex items-end sm:items-center justify-center p-0 sm:p-4">
+  <div class="sheet-modal w-full sm:max-w-lg bg-white rounded-t-3xl sm:rounded-3xl shadow-2xl max-h-[88vh] flex flex-col overflow-hidden">
+    <div class="flex items-center justify-between px-5 py-3.5 border-b border-slate-100 shrink-0">
+      <div class="min-w-0 pr-2">
+        <h2 id="modalTitle" class="text-base font-extrabold text-slate-900 truncate">Details</h2>
+        <p id="modalSubtitle" class="text-xs text-slate-500 truncate"></p>
+      </div>
+      <button id="btnCloseModal" type="button" class="p-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 shrink-0">
+        <i data-lucide="x" class="w-4 h-4"></i>
+      </button>
+    </div>
+    <div id="modalBody" class="p-4 overflow-y-auto space-y-4"></div>
+  </div>
+</div>
+
+<script>
+// ==================== CONSTANTS & INITIAL GROUNDED DATA ====================
+const TODAY_ISO = '2026-12-23';
+const STORAGE_KEY = 'blw_command_hub_v3_state';
+const GAS_URL_KEY = 'blw_command_hub_gas_url';
+const SESSION_KEY = 'blw_command_hub_session';
+const DEFAULT_GAS_URL = 'https://script.google.com/macros/s/AKfycbzZ3MWJuawBcfwxXOpMI-LZ1qncIhHmUZBQePCE-rzCK_hGl9OeqOqjIZ5FRyoaoAX9/exec';
+
+const CORE_MODULES = [
+  { key: 'staff', label: 'Staff Leave', sheetName: 'Staff Leave & Duty', icon: 'user-check', active: true, color: 'amber', desc: 'Subordinate staff & BLW officers leave, on-duty, and tour status' },
+  { key: 'meetings', label: 'GM Meetings', sheetName: 'Meetings & Events', icon: 'users', active: true, color: 'indigo', desc: 'General Manager upcoming meetings, inspections, and official events' },
+  { key: 'protocol', label: 'Protocol', sheetName: 'Protocol Requests', icon: 'shield-check', active: true, color: 'violet', desc: 'Darshan protocols, VIP itineraries, and linked OGH/ORH rooms' },
+  { key: 'blw_calendar', label: 'BLW Holidays', sheetName: 'BLW Calendar', icon: 'calendar-days', active: true, color: 'emerald', desc: 'Official BLW Gazetted & Restricted Holidays (Office, Workshop, Line Staff)' },
+  { key: 'nitya', label: 'Nitya', sheetName: 'Nitya', icon: 'backpack', active: true, color: 'pink', desc: 'Nitya school events, exams, PTMs, and pending homework' }
+];
+
+const CHECKLIST_PRESETS = {
+  meetings: [
+    { label: '+ After-Hours Vehicle', items: ['Book official vehicle for GM / office staff'] },
+    { label: '+ Formal Function Kit', items: ['Prepare minute-to-minute programme', 'Prepare GM talking points / speech notes', 'Confirm official vehicle & route', 'Confirm seating, dais & memento arrangements'] }
+  ],
+  protocol: [
+    { label: '+ VIP Protocol Kit', items: ['Prepare & share detailed itinerary', 'Confirm vehicle requirement & driver allocation', 'Verify & lock linked OGH/ORH room', 'Arrange darshan pass & escort officer'] },
+    { label: '+ Station Receive/See-off', items: ['Confirm train/flight arrival & coach position', 'Assign receiving officer & vehicle at station'] }
+  ],
+  nitya: [
+    { label: '+ School Event Kit', items: ['Arrange dress / costume / uniform', 'Prepare props or required materials', 'Confirm school reporting time & drop-off'] }
+  ]
+};
+
+const DEFAULT_USERS = [
+  {
+    id: 'USR-001', username: 'secy_gm', displayName: 'Secy to GM BLW',
+    designation: 'Secretary to GM & CPRO', pin: '1234', role: 'Admin', active: true,
+    access: { staff: 'Edit', meetings: 'Edit', protocol: 'Edit', blw_calendar: 'Edit', nitya: 'Edit' },
+    customAccess: {}
+  }
+];
+
+const DEFAULT_STAFF = [
+  {
+    id: 'STF-2026-001', staffName: 'Avdesh Juyal', designation: 'Steno to GM BLW',
+    category: 'Leave', subtype: '', dateFrom: '2026-12-23', dateTo: '2026-12-29',
+    durationDays: 7, gmInformed: 'Yes', status: 'Approved', substitute: '',
+    receivedAt: '23/12/2026, 08:11', source: 'WhatsApp',
+    remarks: 'Approved by Secy to GM BLW ("Ok" at 08:17); informed GM directly'
+  },
+  {
+    id: 'STF-2026-002', staffName: 'Rajesh Kumar', designation: 'PRO (Public Relations Officer), BLW',
+    category: 'On Duty', subtype: 'Official Tour (New Delhi)', dateFrom: '2026-12-27', dateTo: '2026-12-29',
+    durationDays: 3, gmInformed: 'No', status: 'Approved', substitute: '',
+    receivedAt: '22/12/2026', source: 'Office Note (PP-86)',
+    remarks: 'Approved by CPRO (22/12/2026); Rail Yatra Vrittant Puraskar Yojana 2025 (2nd Prize) ceremony at Rail Bhawan, New Delhi (Trains 27421/27422)'
+  },
+  {
+    id: 'STF-2026-003', staffName: 'Shivam', designation: 'OSD to GM, BLW',
+    category: 'Leave', subtype: '', dateFrom: '2026-12-24', dateTo: '2026-12-24',
+    durationDays: 1, gmInformed: 'No', status: 'Approved', substitute: '',
+    receivedAt: '19/12/2026, 11:18', source: 'WhatsApp',
+    remarks: 'Submitted on HRMS; approved by user (confirmed 23/12/2026)'
+  },
+  {
+    id: 'STF-2026-004', staffName: 'Ankur Chandra', designation: 'CVO, BLW',
+    category: 'Leave', subtype: '', dateFrom: '2026-12-28', dateTo: '2026-12-29',
+    durationDays: 2, gmInformed: 'No', status: 'Noted', substitute: '',
+    receivedAt: '', source: 'HRMS / Message',
+    remarks: 'Applied on HRMS ("Dear Sagar, I have applied leave for 28-29 Dec on HRMS. Pls see.")'
+  }
+];
+
+const DEFAULT_BLW_HOLIDAYS = [
+  { id:'BLW-2027-GH01', date:'2027-01-26', day:'Tuesday', name:'Republic Day (गणतंत्र दिवस)', type:'GH', office:true, workshop:true, line:true, year:'2027', notes:'' },
+  { id:'BLW-2027-GH02', date:'2027-03-10', day:'Wednesday', name:'Id-ul-Fitr (ईद उल फितर)*', type:'GH', office:true, workshop:true, line:true, year:'2027', notes:'Subject to sighting of moon (*)' },
+  { id:'BLW-2027-GH03', date:'2027-03-22', day:'Monday', name:'Holi - Day 1 (होली)', type:'GH', office:true, workshop:true, line:true, year:'2027', notes:'' },
+  { id:'BLW-2027-GH04', date:'2027-03-23', day:'Tuesday', name:'Holi - Day 2 (होली)', type:'GH', office:true, workshop:true, line:true, year:'2027', notes:'' },
+  { id:'BLW-2027-GH05', date:'2027-04-15', day:'Thursday', name:'Ram Navami (राम नवमी)**', type:'GH', office:true, workshop:false, line:false, year:'2027', notes:'Office staff only (**)' },
+  { id:'BLW-2027-GH06', date:'2027-05-17', day:'Monday', name:'Id-ul-Zuha / Bakrid (ईद-उल-जुहा / बकरीद)*', type:'GH', office:true, workshop:true, line:true, year:'2027', notes:'Subject to sighting of moon (*)' },
+  { id:'BLW-2027-GH07', date:'2027-05-20', day:'Thursday', name:'Buddha Purnima (बुद्ध पूर्णिमा)', type:'GH', office:true, workshop:true, line:false, year:'2027', notes:'' },
+  { id:'BLW-2027-GH08', date:'2027-08-15', day:'Sunday', name:'Independence Day (स्वतंत्रता दिवस)', type:'GH', office:true, workshop:true, line:true, year:'2027', notes:'' },
+  { id:'BLW-2027-GH09', date:'2027-08-25', day:'Wednesday', name:'Shri Krishna Janmashtami (श्रीकृष्ण जन्माष्टमी)', type:'GH', office:true, workshop:true, line:true, year:'2027', notes:'' },
+  { id:'BLW-2027-GH10', date:'2027-09-17', day:'Friday', name:'Vishwakarma Puja (विश्वकर्मा पूजा)', type:'GH', office:true, workshop:true, line:false, year:'2027', notes:'' },
+  { id:'BLW-2027-GH11', date:'2027-10-02', day:'Saturday', name:'Gandhi Jayanti (गांधी जयंती)', type:'GH', office:true, workshop:true, line:true, year:'2027', notes:'' },
+  { id:'BLW-2027-GH12', date:'2027-10-09', day:'Saturday', name:'Vijayadashami / Dussehra (विजयादशमी / दशहरा)', type:'GH', office:true, workshop:true, line:true, year:'2027', notes:'' },
+  { id:'BLW-2027-GH13', date:'2027-10-29', day:'Friday', name:'Deepawali (दीपावली)', type:'GH', office:true, workshop:true, line:true, year:'2027', notes:'' },
+  { id:'BLW-2027-GH14', date:'2027-10-30', day:'Saturday', name:'Govardhan Puja (गोवर्धन पूजा)', type:'GH', office:true, workshop:true, line:false, year:'2027', notes:'' },
+  { id:'BLW-2027-GH15', date:'2027-11-05', day:'Friday', name:'Surya Shashthi / Chhath Puja - Dwitiya Arghya (छठ पूजा द्वितीय अर्घ्य)', type:'GH', office:true, workshop:true, line:true, year:'2027', notes:'' },
+  { id:'BLW-2027-GH16', date:'2027-12-25', day:'Saturday', name:'Christmas Day (क्रिसमस डे)', type:'GH', office:true, workshop:true, line:true, year:'2027', notes:'' },
+  { id:'BLW-2027-RH01', date:'2027-01-01', day:'Friday', name:"New Year's Day (नव वर्ष)", type:'RH', office:true, workshop:true, line:true, year:'2027', notes:'' },
+  { id:'BLW-2027-RH02', date:'2027-01-14', day:'Thursday', name:'Makar Sankranti / Magh Bihu (मकर संक्रांति / माघ बिहू)', type:'RH', office:true, workshop:true, line:true, year:'2027', notes:'' },
+  { id:'BLW-2027-RH03', date:'2027-01-15', day:'Friday', name:'Pongal / Guru Gobind Singh Jayanti (पोंगल, गुरु गोविन्द सिंह जयंती)', type:'RH', office:true, workshop:true, line:true, year:'2027', notes:'' },
+  { id:'BLW-2027-RH04', date:'2027-02-11', day:'Thursday', name:'Shri Panchami / Basant Panchami (श्री पंचमी / बसंत पंचमी)', type:'RH', office:true, workshop:true, line:true, year:'2027', notes:'' },
+  { id:'BLW-2027-RH05', date:'2027-02-19', day:'Friday', name:'Shivaji Jayanti (शिवा जी जयंती)', type:'RH', office:true, workshop:true, line:true, year:'2027', notes:'' },
+  { id:'BLW-2027-RH06', date:'2027-02-20', day:'Saturday', name:'Guru Ravidas Jayanti (गुरु रविदास जयंती)', type:'RH', office:true, workshop:true, line:true, year:'2027', notes:'' },
+  { id:'BLW-2027-RH07', date:'2027-03-02', day:'Tuesday', name:'Swami Dayanand Saraswati Jayanti (स्वामी दयानंद सरस्वती जयंती)', type:'RH', office:true, workshop:true, line:true, year:'2027', notes:'Printed as 02.03.2027 in RH table (01.03.2027 on calendar grid)' },
+  { id:'BLW-2027-RH08', date:'2027-03-05', day:'Friday', name:'Jamat-ul-Vida (जमात उल विदा)', type:'RH', office:true, workshop:true, line:true, year:'2027', notes:'' },
+  { id:'BLW-2027-RH09', date:'2027-03-06', day:'Saturday', name:'Maha Shivaratri (महाशिवरात्रि)', type:'RH', office:true, workshop:true, line:true, year:'2027', notes:'' },
+  { id:'BLW-2027-RH10', date:'2027-03-26', day:'Friday', name:'Good Friday (गुड फ्राइडे)', type:'RH', office:true, workshop:true, line:true, year:'2027', notes:'' },
+  { id:'BLW-2027-RH11', date:'2027-03-28', day:'Sunday', name:'Easter Sunday (ईस्टर संडे)', type:'RH', office:true, workshop:true, line:true, year:'2027', notes:'' },
+  { id:'BLW-2027-RH12', date:'2027-04-07', day:'Wednesday', name:'Chaitra Sukladi / Gudi Padwa / Ugadi / Navratra Pratham', type:'RH', office:true, workshop:true, line:true, year:'2027', notes:'' },
+  { id:'BLW-2027-RH13', date:'2027-04-14', day:'Wednesday', name:'Vaisakhi / Vishu / Tamil New Year (वैशाखी / विषु, तमिल नव वर्ष)', type:'RH', office:true, workshop:true, line:true, year:'2027', notes:'' },
+  { id:'BLW-2027-RH14', date:'2027-04-15', day:'Thursday', name:'Vaisakhadi (Bengal) / Bahag Bihu (Assam) (वैशाखादी / बिहू)', type:'RH', office:true, workshop:true, line:true, year:'2027', notes:'' },
+  { id:'BLW-2027-RH15', date:'2027-05-09', day:'Sunday', name:'Guru Rabindranath Tagore Jayanti (गुरु रविन्द्रनाथ टैगोर जयंती)', type:'RH', office:true, workshop:true, line:true, year:'2027', notes:'' },
+  { id:'BLW-2027-RH16', date:'2027-07-05', day:'Monday', name:'Rath Yatra (रथ यात्रा)', type:'RH', office:true, workshop:true, line:true, year:'2027', notes:'' },
+  { id:'BLW-2027-RH17', date:'2027-08-15', day:'Sunday', name:'Parsi New Year / Navroz (पारसी न्यू ईयर / नवरोज)', type:'RH', office:true, workshop:true, line:true, year:'2027', notes:'' },
+  { id:'BLW-2027-RH18', date:'2027-08-17', day:'Tuesday', name:'Raksha Bandhan (रक्षाबंधन)', type:'RH', office:true, workshop:true, line:true, year:'2027', notes:'' },
+  { id:'BLW-2027-RH19', date:'2027-09-04', day:'Saturday', name:'Ganesh Chaturthi / Vinayak Chaturthi (गणेश चतुर्थी)', type:'RH', office:true, workshop:true, line:true, year:'2027', notes:'' },
+  { id:'BLW-2027-RH20', date:'2027-09-12', day:'Sunday', name:'Onam (ओणम)', type:'RH', office:true, workshop:true, line:true, year:'2027', notes:'' },
+  { id:'BLW-2027-RH21', date:'2027-10-06', day:'Wednesday', name:'Dussehra - Saptami (दशहरा सप्तमी)', type:'RH', office:true, workshop:true, line:true, year:'2027', notes:'' },
+  { id:'BLW-2027-RH22', date:'2027-10-07', day:'Thursday', name:'Dussehra - Maha Ashtami (दशहरा महाष्टमी)', type:'RH', office:true, workshop:true, line:true, year:'2027', notes:'' },
+  { id:'BLW-2027-RH23', date:'2027-10-08', day:'Friday', name:'Dussehra - Maha Navami (दशहरा महानवमी)', type:'RH', office:true, workshop:true, line:true, year:'2027', notes:'' },
+  { id:'BLW-2027-RH24', date:'2027-10-15', day:'Friday', name:'Maharishi Valmiki Jayanti (महर्षि वाल्मीकि जयंती)', type:'RH', office:true, workshop:true, line:true, year:'2027', notes:'' },
+  { id:'BLW-2027-RH25', date:'2027-10-18', day:'Monday', name:'Karaka Chaturthi / Karwa Chauth (करवा चौथ)', type:'RH', office:true, workshop:true, line:true, year:'2027', notes:'' },
+  { id:'BLW-2027-RH26', date:'2027-10-28', day:'Thursday', name:'Naraka Chaturdashi (नरक चतुर्दशी)', type:'RH', office:true, workshop:true, line:true, year:'2027', notes:'' },
+  { id:'BLW-2027-RH27', date:'2027-10-31', day:'Sunday', name:'Bhai Dooj (भाई-दूज)', type:'RH', office:true, workshop:true, line:true, year:'2027', notes:'' },
+  { id:'BLW-2027-RH28', date:'2027-11-04', day:'Thursday', name:'Surya Shashthi / Chhath Puja - Pratham Arghya (छठ पूजा प्रथम अर्घ्य)', type:'RH', office:true, workshop:true, line:true, year:'2027', notes:'' },
+  { id:'BLW-2027-RH29', date:'2027-11-24', day:'Wednesday', name:'Guru Tegh Bahadur Martyrdom Day (गुरु तेग बहादुर शहीद दिवस)', type:'RH', office:true, workshop:true, line:true, year:'2027', notes:'' },
+  { id:'BLW-2027-RH30', date:'2027-12-12', day:'Sunday', name:'Hazrat Ali Jayanti (हजरत अली जयंती)', type:'RH', office:true, workshop:true, line:true, year:'2027', notes:'' },
+  { id:'BLW-2027-RH31', date:'2027-12-24', day:'Friday', name:'Christmas Eve (क्रिसमस ईव)', type:'RH', office:true, workshop:true, line:true, year:'2027', notes:'' }
+];
+
+const DEFAULT_ROOMS = [
+  { id: 'OGH-28', building: 'OGH', guest: 'Col. Sanjay Garg (Rtd) and Family', from: '2026-12-17', to: '2026-12-19', status: 'Booked', ref: 'Shishir Tyagi, Dy CEE/HQ' },
+  { id: 'ORH-205', building: 'ORH', guest: 'MANOJ DHAR DUBEY (CDO/NER)', from: '2026-12-28', to: '2026-12-30', status: 'BOOKED', ref: 'PRAVAS: I0000944712' },
+  { id: 'ORH-202', building: 'ORH', guest: 'VINOD KR. CHAUDHARY (XEN/NFRC)', from: '2026-12-28', to: '2026-12-31', status: 'BOOKED', ref: 'PRAVAS: I0000944978' },
+  { id: 'ORH-106', building: 'ORH', guest: 'MAHENDRA DAS (ADME/NFR)', from: '2026-12-27', to: '2026-12-29', status: 'BOOKED', ref: 'PRAVAS: I0000944452' }
+];
+
+// ==================== APPLICATION STATE ====================
+let state = {
+  users: structuredClone(DEFAULT_USERS),
+  modules: structuredClone(CORE_MODULES),
+  staff: structuredClone(DEFAULT_STAFF),
+  meetings: [],
+  protocol: [],
+  blwHolidays: structuredClone(DEFAULT_BLW_HOLIDAYS),
+  nitya: [],
+  checklists: [],
+  rooms: structuredClone(DEFAULT_ROOMS),
+  customData: {}
+};
+
+let currentUser = null;
+let activeView = 'calendar';
+let ui = {
+  calMode: 'month', // 'month' | 'agenda'
+  calYear: 2026,
+  calMonth: 11, // 0-indexed: 11 = Dec 2026
+  selectedDate: TODAY_ISO,
+  calLayer: 'all', // 'all' | 'todos' | moduleKey
+  staffFilter: 'all',
+  staffSearch: '',
+  protocolSub: 'requests',
+  blwCategory: 'office', // 'office' | 'workshop' | 'line' | 'all'
+  blwType: 'all', // 'all' | 'GH' | 'RH'
+  blwSearch: '',
+  nityaSub: 'homework', // 'homework' | 'events'
+  nityaShowDone: false,
+  adminSub: 'users' // 'users' | 'modules' | 'gas'
+};
+
+// ==================== STORAGE HELPERS ====================
+function loadLocalState() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (parsed && typeof parsed === 'object') {
+        state = {
+          users: parsed.users?.length ? parsed.users : structuredClone(DEFAULT_USERS),
+          modules: parsed.modules?.length ? parsed.modules : structuredClone(CORE_MODULES),
+          staff: Array.isArray(parsed.staff) ? parsed.staff : structuredClone(DEFAULT_STAFF),
+          meetings: Array.isArray(parsed.meetings) ? parsed.meetings : [],
+          protocol: Array.isArray(parsed.protocol) ? parsed.protocol : [],
+          blwHolidays: parsed.blwHolidays?.length ? parsed.blwHolidays : structuredClone(DEFAULT_BLW_HOLIDAYS),
+          nitya: Array.isArray(parsed.nitya) ? parsed.nitya : [],
+          checklists: Array.isArray(parsed.checklists) ? parsed.checklists : [],
+          rooms: parsed.rooms?.length ? parsed.rooms : structuredClone(DEFAULT_ROOMS),
+          customData: parsed.customData || {}
+        };
+      }
+    }
+  } catch (e) {}
+}
+
+function saveLocalState() {
+  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) {}
+}
+
+function getGasUrl() {
+  try {
+    const saved = localStorage.getItem(GAS_URL_KEY);
+    return (saved && saved.trim()) ? saved.trim() : DEFAULT_GAS_URL;
+  } catch (e) { return DEFAULT_GAS_URL; }
+}
+function isCustomGasUrl() {
+  try {
+    const saved = localStorage.getItem(GAS_URL_KEY);
+    return !!(saved && saved.trim() && saved.trim() !== DEFAULT_GAS_URL);
+  } catch (e) { return false; }
+}
+function setGasUrl(url) {
+  try {
+    const clean = (url || '').trim();
+    if (!clean || clean === DEFAULT_GAS_URL) localStorage.removeItem(GAS_URL_KEY);
+    else localStorage.setItem(GAS_URL_KEY, clean);
+  } catch (e) {}
+}
+function resetGasUrl() {
+  try { localStorage.removeItem(GAS_URL_KEY); } catch (e) {}
+}
+
+function showToast(msg) {
+  const el = document.getElementById('toast');
+  const txt = document.getElementById('toastText');
+  txt.textContent = msg;
+  el.classList.remove('hidden');
+  clearTimeout(showToast._t);
+  showToast._t = setTimeout(() => el.classList.add('hidden'), 2600);
+}
+
+// ==================== PERMISSIONS ====================
+function getAccess(user, modKey) {
+  if (!user) return 'None';
+  if (user.role === 'Admin') return 'Edit';
+  if (user.access && modKey in user.access) return user.access[modKey] || 'None';
+  if (user.customAccess && modKey in user.customAccess) return user.customAccess[modKey] || 'None';
+  return 'None';
+}
+
+function canView(modKey) {
+  const a = getAccess(currentUser, modKey);
+  return a === 'View' || a === 'Edit';
+}
+
+function canEdit(modKey) {
+  return getAccess(currentUser, modKey) === 'Edit';
+}
+
+function getPermittedModules() {
+  return state.modules.filter(m => m.active && canView(m.key));
+}
+
+// ==================== DATE & FORMAT UTILS ====================
+function esc(str) {
+  return String(str ?? '').replace(/[&<>"']/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
+}
+
+function fmtDateShort(iso) {
+  if (!iso) return '—';
+  const parts = iso.split('-');
+  if (parts.length !== 3) return iso;
+  const d = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]));
+  if (isNaN(d.getTime())) return iso;
+  return d.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' });
+}
+
+function fmtDayName(iso) {
+  if (!iso) return '';
+  const parts = iso.split('-');
+  const d = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]));
+  if (isNaN(d.getTime())) return '';
+  return d.toLocaleDateString('en-IN', { weekday: 'short' });
+}
+
+function daysBetweenInclusive(fromIso, toIso) {
+  if (!fromIso || !toIso) return 1;
+  const a = new Date(fromIso + 'T00:00:00');
+  const b = new Date(toIso + 'T00:00:00');
+  const diff = Math.round((b - a) / 86400000) + 1;
+  return diff > 0 ? diff : 1;
+}
+
+function isDateInRange(iso, fromIso, toIso) {
+  if (!iso || !fromIso) return false;
+  const end = toIso || fromIso;
+  return iso >= fromIso && iso <= end;
+}
+
+function nextSeqId(prefix, list) {
+  let maxN = 0;
+  for (const item of list) {
+    const m = String(item.id || '').match(/(\d+)$/);
+    if (m) maxN = Math.max(maxN, Number(m[1]));
+  }
+  return `${prefix}-${String(maxN + 1).padStart(3, '0')}`;
+}
+
+function getTasksFor(parentModule, parentId) {
+  return state.checklists.filter(t => t.parentModule === parentModule && t.parentId === parentId);
+}
+
+function renderReadinessBadge(parentModule, parentId, eventDate) {
+  const tasks = getTasksFor(parentModule, parentId);
+  if (!tasks.length) return '';
+  const done = tasks.filter(t => t.status === 'Done').length;
+  const total = tasks.length;
+  if (done === total) {
+    return `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-700"><i data-lucide="check-circle-2" class="w-3 h-3"></i>${done}/${total} Ready</span>`;
+  }
+  const urgent = eventDate && eventDate >= TODAY_ISO && daysBetweenInclusive(TODAY_ISO, eventDate) <= 3;
+  const cls = urgent ? 'bg-amber-100 text-amber-800 border border-amber-200' : 'bg-slate-100 text-slate-700';
+  return `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold ${cls}"><i data-lucide="list-checks" class="w-3 h-3"></i>${done}/${total} Ready</span>`;
+}
+
+// ==================== GAS LIVE SYNC (SERVER-FILTERED) ====================
+async function syncFromGas(showFeedback = true) {
+  const url = getGasUrl();
+  if (!url) {
+    updateSyncBanner('Local Preview Mode', 'OFFLINE');
+    return false;
+  }
+  try {
+    updateSyncBanner('Syncing with Google Sheet...', 'SYNCING');
+    const qs = new URLSearchParams({
+      action: 'sync',
+      username: currentUser ? currentUser.username : '',
+      pin: currentUser ? currentUser.pin : ''
+    });
+    const res = await fetch(`${url}?${qs.toString()}`);
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    const data = await res.json();
+    if (data.error) throw new Error(data.error);
+    if (Array.isArray(data.users) && data.users.length) state.users = data.users;
+    if (Array.isArray(data.modules) && data.modules.length) state.modules = data.modules;
+    if (Array.isArray(data.staff)) state.staff = data.staff;
+    if (Array.isArray(data.meetings)) state.meetings = data.meetings;
+    if (Array.isArray(data.protocol)) state.protocol = data.protocol;
+    if (Array.isArray(data.blwHolidays)) state.blwHolidays = data.blwHolidays;
+    if (Array.isArray(data.nitya)) state.nitya = data.nitya;
+    if (Array.isArray(data.checklists)) state.checklists = data.checklists;
+    if (Array.isArray(data.rooms)) state.rooms = data.rooms;
+    if (data.customData && typeof data.customData === 'object') state.customData = data.customData;
+    saveLocalState();
+    updateSyncBanner('Live synced from OGH ORH request', 'LIVE');
+    if (showFeedback) showToast('Synced with Google Sheet');
+    renderApp();
+    return true;
+  } catch (err) {
+    updateSyncBanner('Sync failed — showing local data', 'LOCAL');
+    if (showFeedback) showToast('Could not reach GAS URL — using local data');
+    return false;
+  }
+}
+
+async function postToGas(payload) {
+  const url = getGasUrl();
+  if (!url) return false;
+  try {
+    await fetch(url, {
+      method: 'POST',
+      mode: 'no-cors',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify({
+        ...payload,
+        auth: currentUser ? { username: currentUser.username, pin: currentUser.pin } : null
+      })
+    });
+    return true;
+  } catch (e) {
+    return false;
+  }
+}
+
+function updateSyncBanner(text, badge) {
+  const bar = document.getElementById('syncStatusBar');
+  const txt = document.getElementById('syncStatusText');
+  const bdg = document.getElementById('syncModeBadge');
+  bar.classList.remove('hidden');
+  txt.textContent = text;
+  bdg.textContent = badge;
+}
+
+// ==================== AUTH FLOW ====================
+function renderQuickUserChips() {
+  const wrap = document.getElementById('quickUserChips');
+  const activeUsers = state.users.filter(u => u.active);
+  wrap.innerHTML = activeUsers.map(u => `
+    <button type="button" data-quick-user="${esc(u.username)}"
+      class="px-2.5 py-1 rounded-full bg-slate-100 hover:bg-indigo-100 hover:text-indigo-700 text-slate-700 text-xs font-semibold transition">
+      ${esc(u.displayName)} (${esc(u.role)})
+    </button>
+  `).join('');
+  wrap.querySelectorAll('[data-quick-user]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const uname = btn.getAttribute('data-quick-user');
+      document.getElementById('loginUsername').value = uname;
+      document.getElementById('loginPin').focus();
+    });
+  });
+}
+
+async function handleLogin(e) {
+  e.preventDefault();
+  const uname = document.getElementById('loginUsername').value.trim().toLowerCase();
+  const pin = document.getElementById('loginPin').value.trim();
+  const errEl = document.getElementById('loginError');
+  const submitBtn = document.getElementById('btnSignInSubmit');
+  errEl.classList.add('hidden');
+
+  let matched = null;
+  let liveSynced = false;
+  const gasUrl = getGasUrl();
+
+  if (submitBtn) { submitBtn.disabled = true; submitBtn.textContent = 'Signing in...'; }
+
+  // 1) Try live GAS verification first so newly added users on fresh phones can sign in immediately
+  if (gasUrl) {
+    try {
+      const qs = new URLSearchParams({ action: 'sync', username: uname, pin });
+      const res = await fetch(`${gasUrl}?${qs.toString()}`);
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      const data = await res.json();
+      if (data && data.error) {
+        if (submitBtn) { submitBtn.disabled = false; submitBtn.textContent = 'Sign In'; }
+        errEl.textContent = 'Invalid username, PIN, or inactive account.';
+        errEl.classList.remove('hidden');
+        return;
+      }
+      if (Array.isArray(data.users) && data.users.length) state.users = data.users;
+      if (Array.isArray(data.modules) && data.modules.length) state.modules = data.modules;
+      if (Array.isArray(data.staff)) state.staff = data.staff;
+      if (Array.isArray(data.meetings)) state.meetings = data.meetings;
+      if (Array.isArray(data.protocol)) state.protocol = data.protocol;
+      if (Array.isArray(data.blwHolidays)) state.blwHolidays = data.blwHolidays;
+      if (Array.isArray(data.nitya)) state.nitya = data.nitya;
+      if (Array.isArray(data.checklists)) state.checklists = data.checklists;
+      if (Array.isArray(data.rooms)) state.rooms = data.rooms;
+      if (data.customData && typeof data.customData === 'object') state.customData = data.customData;
+      saveLocalState();
+      matched = state.users.find(u => u.active && u.username.toLowerCase() === uname && String(u.pin) === pin) || data.users[0] || null;
+      liveSynced = !!matched;
+    } catch (err) {
+      // Network/offline fallback to local state
+    }
+  }
+
+  // 2) Offline / local fallback
+  if (!matched) {
+    matched = state.users.find(u => u.active && u.username.toLowerCase() === uname && String(u.pin) === pin);
+  }
+
+  if (submitBtn) { submitBtn.disabled = false; submitBtn.textContent = 'Sign In'; }
+
+  if (!matched) {
+    errEl.textContent = 'Invalid username, PIN, or inactive account.';
+    errEl.classList.remove('hidden');
+    return;
+  }
+
+  currentUser = matched;
+  try { localStorage.setItem(SESSION_KEY, JSON.stringify({ username: matched.username })); } catch (e) {}
+
+  // Role-scoped smart landing page:
+  // 2+ permitted modules -> Unified Calendar; 1 permitted module -> that module directly
+  const permitted = getPermittedModules();
+  if (permitted.length >= 2) {
+    activeView = 'calendar';
+  } else if (permitted.length === 1) {
+    activeView = permitted[0].key;
+  } else if (currentUser.role === 'Admin') {
+    activeView = 'admin';
+  } else {
+    activeView = 'calendar';
+  }
+
+  document.getElementById('authScreen').classList.add('hidden');
+  document.getElementById('appShell').classList.remove('hidden');
+  updateSyncBanner(liveSynced ? 'Live synced from OGH ORH request' : 'Offline / Local preview mode', liveSynced ? 'LIVE' : 'LOCAL');
+  renderApp();
+}
+
+function signOut() {
+  currentUser = null;
+  try { localStorage.removeItem(SESSION_KEY); } catch (e) {}
+  document.getElementById('appShell').classList.add('hidden');
+  document.getElementById('authScreen').classList.remove('hidden');
+  document.getElementById('loginPin').value = '';
+  renderQuickUserChips();
+  lucide.createIcons();
+}
+
+// ==================== NAVIGATION & HEADER ====================
+function renderHeader() {
+  const permitted = getPermittedModules();
+  const mod = state.modules.find(m => m.key === activeView);
+  const titleMap = {
+    calendar: 'Calendar & Readiness',
+    admin: 'Admin & Sync Hub',
+    more: 'All Modules'
+  };
+  document.getElementById('headerTitle').textContent = titleMap[activeView] || (mod ? mod.label : 'BLW Command Hub');
+  document.getElementById('headerSubtitle').textContent = `${currentUser.displayName} • ${currentUser.role}`;
+
+  // Show + Add button when on an editable view
+  const addBtn = document.getElementById('btnQuickAdd');
+  const editableTarget = activeView === 'calendar'
+    ? permitted.some(m => m.key !== 'blw_calendar' && canEdit(m.key))
+    : (activeView !== 'admin' && activeView !== 'more' && canEdit(activeView));
+  addBtn.classList.toggle('hidden', !editableTarget);
+}
+
+function renderBottomNav() {
+  const nav = document.getElementById('bottomNav');
+  const permitted = getPermittedModules();
+  const tabs = [];
+
+  if (permitted.length >= 2) {
+    tabs.push({ key: 'calendar', label: 'Calendar', icon: 'calendar' });
+  }
+
+  // Pick primary tabs that fit cleanly on 1 mobile row (max 5 total items)
+  const reserveSlots = (currentUser.role === 'Admin' ? 1 : 0) + (permitted.length >= 2 ? 1 : 0);
+  const maxDirect = Math.max(1, 5 - reserveSlots);
+
+  if (permitted.length <= maxDirect) {
+    permitted.forEach(m => tabs.push({ key: m.key, label: m.label, icon: m.icon || 'folder' }));
+  } else {
+    permitted.slice(0, maxDirect - 1).forEach(m => tabs.push({ key: m.key, label: m.label, icon: m.icon || 'folder' }));
+    tabs.push({ key: 'more', label: 'Modules', icon: 'layout-grid' });
+  }
+
+  if (currentUser.role === 'Admin') {
+    tabs.push({ key: 'admin', label: 'Admin', icon: 'shield' });
+  }
+
+  nav.innerHTML = tabs.map(t => {
+    const isActive = activeView === t.key;
+    return `
+      <button type="button" data-nav="${esc(t.key)}"
+        class="flex flex-col items-center justify-center py-1 px-2 rounded-xl min-w-[56px] transition ${isActive ? 'text-indigo-600 bg-indigo-50/80 font-bold' : 'text-slate-500 hover:text-slate-800'}">
+        <i data-lucide="${esc(t.icon)}" class="w-5 h-5 mb-0.5"></i>
+        <span class="text-[10px] leading-tight truncate max-w-[68px]">${esc(t.label)}</span>
+      </button>
+    `;
+  }).join('');
+
+  nav.querySelectorAll('[data-nav]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      activeView = btn.getAttribute('data-nav');
+      renderApp();
+    });
+  });
+}
+
+// ==================== CALENDAR DATA AGGREGATOR ====================
+function getEventsForDate(iso) {
+  const items = [];
+  if (canView('blw_calendar')) {
+    state.blwHolidays.filter(h => h.date === iso && matchesBlwCat(h)).forEach(h => {
+      items.push({ module: 'blw_calendar', type: h.type, id: h.id, date: h.date, title: h.name, subtitle: h.notes || `Official BLW ${h.type}`, raw: h });
+    });
+  }
+  if (canView('staff')) {
+    state.staff.filter(s => isDateInRange(iso, s.dateFrom, s.dateTo)).forEach(s => {
+      items.push({ module: 'staff', type: s.category, id: s.id, date: iso, title: `${s.staffName} (${s.category})`, subtitle: `${s.designation}${s.subtype ? ' • ' + s.subtype : ''}`, raw: s });
+    });
+  }
+  if (canView('meetings')) {
+    state.meetings.filter(m => m.date === iso).forEach(m => {
+      items.push({ module: 'meetings', type: m.type || 'Meeting', id: m.id, date: m.date, time: m.startTime, title: m.title, subtitle: m.venue || m.organizer || 'GM Schedule', raw: m });
+    });
+  }
+  if (canView('protocol')) {
+    state.protocol.filter(p => p.eventDate === iso).forEach(p => {
+      items.push({ module: 'protocol', type: p.category || 'Protocol', id: p.id, date: p.eventDate, time: p.startTime, title: p.location || p.category, subtitle: `${p.visitors || 'VIP'} (${p.totalPersons || 1} pax)`, raw: p });
+    });
+  }
+  if (canView('nitya')) {
+    state.nitya.filter(n => n.date === iso).forEach(n => {
+      items.push({ module: 'nitya', type: n.entryType, id: n.id, date: n.date, time: n.time, title: n.title, subtitle: `${n.entryType}${n.subject ? ' • ' + n.subject : ''}`, raw: n });
+    });
+  }
+  // Custom modules
+  state.modules.filter(m => m.active && !CORE_MODULES.some(c => c.key === m.key) && canView(m.key)).forEach(m => {
+    const rows = state.customData[m.key] || [];
+    rows.filter(r => r.date === iso).forEach(r => {
+      items.push({ module: m.key, type: m.label, id: r.id, date: r.date, title: r.title, subtitle: r.notes || m.label, raw: r });
+    });
+  });
+
+  if (ui.calLayer !== 'all' && ui.calLayer !== 'todos') {
+    return items.filter(i => i.module === ui.calLayer);
+  }
+  return items;
+}
+
+function matchesBlwCat(h) {
+  if (ui.blwCategory === 'office') return h.office;
+  if (ui.blwCategory === 'workshop') return h.workshop;
+  if (ui.blwCategory === 'line') return h.line;
+  return true;
+}
+
+function getAllPendingTodos() {
+  const list = [];
+  // Action Checklists filtered by permitted parent modules
+  state.checklists.filter(t => t.status !== 'Done' && canView(t.parentModule)).forEach(t => {
+    list.push({ kind: 'checklist', id: t.id, parentModule: t.parentModule, parentId: t.parentId, parentTitle: t.parentTitle, text: t.taskText, assignedTo: t.assignedTo, dueDate: t.dueDate, raw: t });
+  });
+  // Nitya pending homework
+  if (canView('nitya')) {
+    state.nitya.filter(n => n.entryType === 'Homework' && n.status !== 'Done').forEach(n => {
+      list.push({ kind: 'homework', id: n.id, parentModule: 'nitya', parentId: n.id, parentTitle: n.subject || 'Nitya Homework', text: n.title, assignedTo: 'Nitya', dueDate: n.date, raw: n });
+    });
+  }
+  return list.sort((a, b) => (a.dueDate || '9999-99-99').localeCompare(b.dueDate || '9999-99-99'));
+}
+
+// ==================== RENDER: UNIFIED CALENDAR ====================
+function renderCalendarView(root) {
+  const permitted = getPermittedModules();
+  const pendingTodos = getAllPendingTodos();
+
+  const layerPills = [
+    { key: 'all', label: 'All Layers' },
+    { key: 'todos', label: `Pending To-Dos (${pendingTodos.length})` },
+    ...permitted.map(m => ({ key: m.key, label: m.label }))
+  ];
+
+  const monthNames = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+
+  let html = `
+    <!-- View Toggle + Quick Jumps -->
+    <div class="flex items-center justify-between gap-2 bg-white p-2 rounded-2xl border border-slate-200 shadow-xs">
+      <div class="inline-flex bg-slate-100 p-1 rounded-xl">
+        <button type="button" id="btnCalMonth" class="px-3 py-1.5 rounded-lg text-xs font-bold transition ${ui.calMode === 'month' ? 'bg-white text-indigo-700 shadow-xs' : 'text-slate-600'}">Month Grid</button>
+        <button type="button" id="btnCalAgenda" class="px-3 py-1.5 rounded-lg text-xs font-bold transition ${ui.calMode === 'agenda' ? 'bg-white text-indigo-700 shadow-xs' : 'text-slate-600'}">Agenda Feed</button>
+      </div>
+      <div class="flex items-center gap-1.5">
+        <button type="button" id="btnJumpToday" class="px-2.5 py-1.5 rounded-lg bg-indigo-50 text-indigo-700 text-xs font-bold">Today</button>
+        <button type="button" id="btnJump2027" class="px-2.5 py-1.5 rounded-lg bg-emerald-50 text-emerald-700 text-xs font-bold">2027</button>
+      </div>
+    </div>
+
+    <!-- Role-Scoped Layer Filter Pills -->
+    <div class="flex gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+      ${layerPills.map(p => `
+        <button type="button" data-layer="${esc(p.key)}"
+          class="shrink-0 px-3 py-1.5 rounded-full text-xs font-semibold border transition ${ui.calLayer === p.key ? 'bg-slate-900 text-white border-slate-900' : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-100'}">
+          ${esc(p.label)}
+        </button>
+      `).join('')}
+    </div>
+  `;
+
+  if (ui.calLayer === 'todos') {
+    html += renderPendingTodosSection(pendingTodos);
+  } else if (ui.calMode === 'month') {
+    const firstDay = new Date(ui.calYear, ui.calMonth, 1).getDay();
+    const daysInMonth = new Date(ui.calYear, ui.calMonth + 1, 0).getDate();
+    let cells = '';
+    for (let i = 0; i < firstDay; i++) cells += `<div class="cal-cell"></div>`;
+    for (let d = 1; d <= daysInMonth; d++) {
+      const iso = `${ui.calYear}-${String(ui.calMonth + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+      const evs = getEventsForDate(iso);
+      const hasGH = evs.some(e => e.module === 'blw_calendar' && e.type === 'GH');
+      const hasRH = evs.some(e => e.module === 'blw_calendar' && e.type === 'RH');
+      const hasMtg = evs.some(e => e.module === 'meetings');
+      const hasProt = evs.some(e => e.module === 'protocol');
+      const hasStaff = evs.some(e => e.module === 'staff');
+      const hasNitya = evs.some(e => e.module === 'nitya');
+      const isSelected = iso === ui.selectedDate;
+      const isToday = iso === TODAY_ISO;
+      const bgCls = isSelected
+        ? 'bg-indigo-600 text-white shadow-sm'
+        : hasGH ? 'bg-rose-50 text-rose-800 border border-rose-200'
+        : hasRH ? 'bg-emerald-50 text-emerald-800 border border-emerald-200'
+        : isToday ? 'bg-indigo-50 text-indigo-800 border border-indigo-300'
+        : 'bg-white text-slate-700 hover:bg-slate-50';
+
+      cells += `
+        <button type="button" data-cal-day="${iso}" class="cal-cell rounded-xl p-1 flex flex-col items-center justify-between transition ${bgCls}">
+          <span class="text-xs font-bold leading-none mt-0.5">${d}</span>
+          <div class="flex items-center justify-center gap-0.5 flex-wrap mt-1">
+            ${hasGH ? `<span class="w-1.5 h-1.5 rounded-full ${isSelected ? 'bg-white' : 'bg-rose-500'}"></span>` : ''}
+            ${hasRH ? `<span class="w-1.5 h-1.5 rounded-full ${isSelected ? 'bg-emerald-200' : 'bg-emerald-500'}"></span>` : ''}
+            ${hasMtg ? `<span class="w-1.5 h-1.5 rounded-full ${isSelected ? 'bg-amber-200' : 'bg-indigo-600'}"></span>` : ''}
+            ${hasProt ? `<span class="w-1.5 h-1.5 rounded-full ${isSelected ? 'bg-violet-200' : 'bg-violet-600'}"></span>` : ''}
+            ${hasStaff ? `<span class="w-1.5 h-1.5 rounded-full ${isSelected ? 'bg-yellow-200' : 'bg-amber-500'}"></span>` : ''}
+            ${hasNitya ? `<span class="w-1.5 h-1.5 rounded-full ${isSelected ? 'bg-pink-200' : 'bg-pink-500'}"></span>` : ''}
+          </div>
+        </button>
+      `;
+    }
+
+    const dayEvents = getEventsForDate(ui.selectedDate);
+    html += `
+      <div class="bg-white rounded-2xl border border-slate-200 p-3 shadow-xs">
+        <div class="flex items-center justify-between mb-2.5">
+          <button type="button" id="btnPrevMonth" class="p-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700"><i data-lucide="chevron-left" class="w-4 h-4"></i></button>
+          <div class="text-sm font-extrabold text-slate-900">${monthNames[ui.calMonth]} ${ui.calYear}</div>
+          <button type="button" id="btnNextMonth" class="p-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700"><i data-lucide="chevron-right" class="w-4 h-4"></i></button>
+        </div>
+        <div class="grid grid-cols-7 gap-1 text-center text-[10px] font-bold text-slate-400 mb-1">
+          <div class="text-rose-500">SUN</div><div>MON</div><div>TUE</div><div>WED</div><div>THU</div><div>FRI</div><div>SAT</div>
+        </div>
+        <div class="grid grid-cols-7 gap-1">${cells}</div>
+        <div class="flex flex-wrap items-center gap-2.5 mt-3 pt-2 border-t border-slate-100 text-[10px] text-slate-500">
+          ${canView('blw_calendar') ? `<span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-rose-500"></span>GH</span><span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-emerald-500"></span>RH</span>` : ''}
+          ${canView('meetings') ? `<span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-indigo-600"></span>GM</span>` : ''}
+          ${canView('protocol') ? `<span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-violet-600"></span>Protocol</span>` : ''}
+          ${canView('staff') ? `<span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-amber-500"></span>Staff</span>` : ''}
+          ${canView('nitya') ? `<span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-pink-500"></span>Nitya</span>` : ''}
+        </div>
+      </div>
+
+      <!-- Selected Day Agenda -->
+      <div class="space-y-2">
+        <div class="flex items-center justify-between px-1">
+          <h3 class="text-xs font-extrabold uppercase tracking-wider text-slate-500">${fmtDayName(ui.selectedDate)}, ${fmtDateShort(ui.selectedDate)}</h3>
+          <span class="text-[11px] font-semibold text-slate-400">${dayEvents.length} item${dayEvents.length === 1 ? '' : 's'}</span>
+        </div>
+        ${renderDayEventCards(dayEvents)}
+      </div>
+    `;
+  } else {
+    // Agenda Feed Mode
+    html += renderAgendaFeed(pendingTodos);
+  }
+
+  root.innerHTML = html;
+
+  // Bind Calendar Events
+  document.getElementById('btnCalMonth')?.addEventListener('click', () => { ui.calMode = 'month'; renderApp(); });
+  document.getElementById('btnCalAgenda')?.addEventListener('click', () => { ui.calMode = 'agenda'; renderApp(); });
+  document.getElementById('btnJumpToday')?.addEventListener('click', () => {
+    ui.calYear = 2026; ui.calMonth = 11; ui.selectedDate = TODAY_ISO; renderApp();
+  });
+  document.getElementById('btnJump2027')?.addEventListener('click', () => {
+    ui.calYear = 2027; ui.calMonth = 0; ui.selectedDate = '2027-01-01'; renderApp();
+  });
+  document.getElementById('btnPrevMonth')?.addEventListener('click', () => {
+    if (ui.calMonth === 0) { ui.calMonth = 11; ui.calYear--; } else { ui.calMonth--; }
+    renderApp();
+  });
+  document.getElementById('btnNextMonth')?.addEventListener('click', () => {
+    if (ui.calMonth === 11) { ui.calMonth = 0; ui.calYear++; } else { ui.calMonth++; }
+    renderApp();
+  });
+  root.querySelectorAll('[data-layer]').forEach(btn => {
+    btn.addEventListener('click', () => { ui.calLayer = btn.getAttribute('data-layer'); renderApp(); });
+  });
+  root.querySelectorAll('[data-cal-day]').forEach(btn => {
+    btn.addEventListener('click', () => { ui.selectedDate = btn.getAttribute('data-cal-day'); renderApp(); });
+  });
+  bindEventCardClicks(root);
+  bindTodoToggles(root);
+}
+
+function renderDayEventCards(events) {
+  if (!events.length) {
+    return `<div class="bg-white rounded-2xl border border-dashed border-slate-300 p-5 text-center text-xs text-slate-500">Nothing scheduled on this date for the selected layers.</div>`;
+  }
+  const holidays = events.filter(e => e.module === 'blw_calendar');
+  const staffOut = events.filter(e => e.module === 'staff');
+  const others = events.filter(e => e.module !== 'blw_calendar' && e.module !== 'staff');
+
+  let out = '';
+  // Holiday banners
+  holidays.forEach(h => {
+    const isGH = h.type === 'GH';
+    out += `
+      <div class="rounded-2xl p-3 border ${isGH ? 'bg-rose-50 border-rose-200' : 'bg-emerald-50 border-emerald-200'} flex items-center justify-between gap-2">
+        <div class="min-w-0">
+          <div class="flex items-center gap-1.5">
+            <span class="px-2 py-0.5 rounded-md text-[10px] font-extrabold ${isGH ? 'bg-rose-600 text-white' : 'bg-emerald-600 text-white'}">${esc(h.type)}</span>
+            <span class="text-xs font-bold text-slate-900 truncate">${esc(h.title)}</span>
+          </div>
+          ${h.raw.notes ? `<p class="text-[11px] text-slate-600 mt-0.5">${esc(h.raw.notes)}</p>` : ''}
+        </div>
+        <div class="flex gap-1 shrink-0 text-[9px] font-bold">
+          ${h.raw.office ? '<span class="px-1.5 py-0.5 rounded bg-white/80 text-slate-700">Off</span>' : ''}
+          ${h.raw.workshop ? '<span class="px-1.5 py-0.5 rounded bg-white/80 text-slate-700">Wks</span>' : ''}
+          ${h.raw.line ? '<span class="px-1.5 py-0.5 rounded bg-white/80 text-slate-700">Line</span>' : ''}
+        </div>
+      </div>
+    `;
+  });
+
+  // Compact Staff Out Banner
+  if (staffOut.length) {
+    out += `
+      <div class="bg-amber-50 border border-amber-200 rounded-2xl p-3">
+        <div class="text-[10px] font-extrabold uppercase tracking-wider text-amber-800 mb-1.5">Staff Leave / On-Duty (${staffOut.length})</div>
+        <div class="space-y-1.5">
+          ${staffOut.map(s => `
+            <div class="flex items-center justify-between text-xs bg-white/80 rounded-xl px-2.5 py-1.5">
+              <div><span class="font-bold text-slate-900">${esc(s.raw.staffName)}</span> <span class="text-slate-500 text-[11px]">• ${esc(s.raw.designation)}</span></div>
+              <span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${s.raw.category === 'Leave' ? 'bg-amber-100 text-amber-800' : 'bg-sky-100 text-sky-800'}">${esc(s.raw.category)}</span>
+            </div>
+          `).join('')}
+        </div>
+      </div>
+    `;
+  }
+
+  // Event cards with Readiness Checklist badges
+  others.forEach(ev => {
+    const colorMap = { meetings: 'indigo', protocol: 'violet', nitya: 'pink' };
+    const col = colorMap[ev.module] || 'slate';
+    const badge = renderReadinessBadge(ev.module, ev.id, ev.date);
+    out += `
+      <button type="button" data-open-event="${esc(ev.module)}::${esc(ev.id)}"
+        class="w-full text-left bg-white rounded-2xl border border-slate-200 p-3.5 shadow-xs hover:border-${col}-300 active:scale-[0.995] transition">
+        <div class="flex items-start justify-between gap-2">
+          <div class="min-w-0">
+            <div class="flex items-center gap-1.5 flex-wrap mb-1">
+              <span class="px-2 py-0.5 rounded-md text-[10px] font-bold bg-${col}-100 text-${col}-700">${esc(ev.type)}</span>
+              ${ev.time ? `<span class="text-[11px] font-semibold text-slate-500">${esc(ev.time)}</span>` : ''}
+              ${badge}
+            </div>
+            <div class="text-sm font-bold text-slate-900">${esc(ev.title)}</div>
+            <div class="text-xs text-slate-500 mt-0.5">${esc(ev.subtitle)}</div>
+          </div>
+          <i data-lucide="chevron-right" class="w-4 h-4 text-slate-400 shrink-0 mt-1"></i>
+        </div>
+      </button>
+    `;
+  });
+
+  return out;
+}
+
+function renderPendingTodosSection(todos) {
+  if (!todos.length) {
+    return `<div class="bg-white rounded-2xl border border-dashed border-slate-300 p-6 text-center text-xs text-slate-500">All clear! No pending checklist tasks or homework right now.</div>`;
+  }
+  return `
+    <div class="space-y-2">
+      ${todos.map(t => `
+        <div class="bg-white rounded-2xl border border-slate-200 p-3 flex items-start gap-3 shadow-xs">
+          <button type="button" data-toggle-todo="${esc(t.kind)}::${esc(t.id)}"
+            class="mt-0.5 w-5 h-5 rounded-md border-2 border-indigo-400 hover:bg-indigo-50 flex items-center justify-center shrink-0"></button>
+          <div class="min-w-0 flex-1">
+            <div class="text-sm font-semibold text-slate-900">${esc(t.text)}</div>
+            <div class="flex items-center gap-2 flex-wrap mt-1 text-[11px] text-slate-500">
+              <span class="px-1.5 py-0.5 rounded bg-slate-100 font-semibold">${esc(t.parentTitle || t.parentModule)}</span>
+              ${t.dueDate ? `<span class="${t.dueDate < TODAY_ISO ? 'text-rose-600 font-bold' : ''}">Due ${fmtDateShort(t.dueDate)}</span>` : ''}
+              ${t.assignedTo ? `<span>• ${esc(t.assignedTo)}</span>` : ''}
+            </div>
+          </div>
+        </div>
+      `).join('')}
+    </div>
+  `;
+}
+
+function renderAgendaFeed(pendingTodos) {
+  // Collect upcoming dates from today onward
+  const dateSet = new Set([TODAY_ISO]);
+  if (canView('staff')) state.staff.forEach(s => { if (s.dateTo >= TODAY_ISO) dateSet.add(s.dateFrom < TODAY_ISO ? TODAY_ISO : s.dateFrom); });
+  if (canView('meetings')) state.meetings.forEach(m => { if (m.date >= TODAY_ISO) dateSet.add(m.date); });
+  if (canView('protocol')) state.protocol.forEach(p => { if (p.eventDate >= TODAY_ISO) dateSet.add(p.eventDate); });
+  if (canView('nitya')) state.nitya.forEach(n => { if (n.date >= TODAY_ISO) dateSet.add(n.date); });
+  if (canView('blw_calendar')) state.blwHolidays.filter(h => h.date >= TODAY_ISO && matchesBlwCat(h)).slice(0, 12).forEach(h => dateSet.add(h.date));
+
+  const dates = Array.from(dateSet).sort().slice(0, 18);
+  let html = '';
+  if (pendingTodos.length) {
+    html += `
+      <div class="bg-amber-50 border border-amber-200 rounded-2xl p-3 flex items-center justify-between">
+        <div class="text-xs font-bold text-amber-900">${pendingTodos.length} pending readiness task${pendingTodos.length === 1 ? '' : 's'} / homework</div>
+        <button type="button" data-layer="todos" class="px-2.5 py-1 rounded-lg bg-amber-600 text-white text-[11px] font-bold">View All</button>
+      </div>
+    `;
+  }
+  dates.forEach(iso => {
+    const evs = getEventsForDate(iso);
+    if (!evs.length && iso !== TODAY_ISO) return;
+    html += `
+      <div class="space-y-2">
+        <div class="text-xs font-extrabold uppercase tracking-wider text-slate-500 px-1 pt-1">
+          ${iso === TODAY_ISO ? 'Today • ' : ''}${fmtDayName(iso)}, ${fmtDateShort(iso)}
+        </div>
+        ${renderDayEventCards(evs)}
+      </div>
+    `;
+  });
+  return html;
+}
+
+// ==================== RENDER: STAFF LEAVE & DUTY ====================
+function renderStaffView(root) {
+  const outToday = state.staff.filter(s => isDateInRange(TODAY_ISO, s.dateFrom, s.dateTo));
+  const q = ui.staffSearch.toLowerCase();
+  const filtered = state.staff.filter(s => {
+    if (ui.staffFilter === 'today' && !isDateInRange(TODAY_ISO, s.dateFrom, s.dateTo)) return false;
+    if (ui.staffFilter === 'leave' && s.category !== 'Leave') return false;
+    if (ui.staffFilter === 'duty' && s.category === 'Leave') return false;
+    if (q && !`${s.staffName} ${s.designation} ${s.remarks}`.toLowerCase().includes(q)) return false;
+    return true;
+  });
+
+  root.innerHTML = `
+    <div class="grid grid-cols-3 gap-2">
+      <div class="bg-white rounded-2xl border border-slate-200 p-3 text-center">
+        <div class="text-lg font-extrabold text-amber-600">${outToday.length}</div>
+        <div class="text-[10px] font-bold text-slate-500 uppercase">Out Today</div>
+      </div>
+      <div class="bg-white rounded-2xl border border-slate-200 p-3 text-center">
+        <div class="text-lg font-extrabold text-slate-900">${state.staff.filter(s => s.category === 'Leave').length}</div>
+        <div class="text-[10px] font-bold text-slate-500 uppercase">Leave</div>
+      </div>
+      <div class="bg-white rounded-2xl border border-slate-200 p-3 text-center">
+        <div class="text-lg font-extrabold text-sky-600">${state.staff.filter(s => s.category !== 'Leave').length}</div>
+        <div class="text-[10px] font-bold text-slate-500 uppercase">On Duty / Tour</div>
+      </div>
+    </div>
+
+    <div class="flex gap-1.5 overflow-x-auto no-scrollbar">
+      ${[['all','All'],['today','Out Today'],['leave','Leave'],['duty','On Duty / Tour']].map(([k,l]) => `
+        <button type="button" data-sf="${k}" class="px-3 py-1.5 rounded-full text-xs font-semibold border ${ui.staffFilter === k ? 'bg-slate-900 text-white border-slate-900' : 'bg-white text-slate-600 border-slate-200'}">${l}</button>
+      `).join('')}
+    </div>
+
+    <input id="staffSearchInput" type="search" value="${esc(ui.staffSearch)}" placeholder="Search staff name, designation, remarks..."
+      class="w-full px-3.5 py-2.5 rounded-xl bg-white border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+
+    <div class="space-y-2.5">
+      ${filtered.length ? filtered.map(s => `
+        <div class="bg-white rounded-2xl border border-slate-200 p-3.5 shadow-xs space-y-1.5">
+          <div class="flex items-start justify-between gap-2">
+            <div>
+              <div class="text-sm font-extrabold text-slate-900">${esc(s.staffName)}</div>
+              <div class="text-xs text-slate-500">${esc(s.designation)}</div>
+            </div>
+            <span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold ${s.category === 'Leave' ? 'bg-amber-100 text-amber-800' : 'bg-sky-100 text-sky-800'}">${esc(s.category)}</span>
+          </div>
+          <div class="flex items-center gap-2 flex-wrap text-xs text-slate-700">
+            <span class="font-semibold">${fmtDateShort(s.dateFrom)} → ${fmtDateShort(s.dateTo)}</span>
+            <span class="px-1.5 py-0.5 rounded bg-slate-100 text-[10px] font-bold">${s.durationDays}d</span>
+            <span class="px-1.5 py-0.5 rounded ${s.status === 'Approved' ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-700'} text-[10px] font-bold">${esc(s.status)}</span>
+            <span class="text-[11px] text-slate-500">GM Informed: <b>${esc(s.gmInformed)}</b></span>
+          </div>
+          ${s.subtype ? `<div class="text-xs font-medium text-indigo-700">${esc(s.subtype)}</div>` : ''}
+          ${s.remarks ? `<p class="text-xs text-slate-600 bg-slate-50 rounded-xl p-2">${esc(s.remarks)}</p>` : ''}
+        </div>
+      `).join('') : `<div class="bg-white rounded-2xl border border-dashed border-slate-300 p-6 text-center text-xs text-slate-500">No staff entries match your filter.</div>`}
+    </div>
+  `;
+
+  root.querySelectorAll('[data-sf]').forEach(b => b.addEventListener('click', () => { ui.staffFilter = b.getAttribute('data-sf'); renderApp(); }));
+  document.getElementById('staffSearchInput')?.addEventListener('input', e => { ui.staffSearch = e.target.value; renderStaffView(root); lucide.createIcons(); });
+}
+
+// ==================== RENDER: GM MEETINGS ====================
+function renderMeetingsView(root) {
+  root.innerHTML = `
+    <div class="bg-indigo-50 border border-indigo-200 rounded-2xl p-3 flex items-center justify-between">
+      <div>
+        <div class="text-xs font-extrabold text-indigo-900">GM Meetings &amp; Official Events</div>
+        <div class="text-[11px] text-indigo-700">Tap any meeting to manage its readiness checklist</div>
+      </div>
+      <span class="text-lg font-extrabold text-indigo-700">${state.meetings.length}</span>
+    </div>
+    <div class="space-y-2.5">
+      ${state.meetings.length ? state.meetings.sort((a,b) => (a.date||'').localeCompare(b.date||'')).map(m => `
+        <button type="button" data-open-event="meetings::${esc(m.id)}"
+          class="w-full text-left bg-white rounded-2xl border border-slate-200 p-3.5 shadow-xs hover:border-indigo-300 transition">
+          <div class="flex items-center justify-between gap-2 mb-1">
+            <div class="flex items-center gap-1.5 flex-wrap">
+              <span class="px-2 py-0.5 rounded-md text-[10px] font-bold bg-indigo-100 text-indigo-700">${esc(m.type || 'Meeting')}</span>
+              <span class="text-xs font-bold text-slate-600">${fmtDateShort(m.date)} ${m.startTime ? '• ' + esc(m.startTime) : ''}</span>
+            </div>
+            ${renderReadinessBadge('meetings', m.id, m.date)}
+          </div>
+          <div class="text-sm font-extrabold text-slate-900">${esc(m.title)}</div>
+          <div class="text-xs text-slate-500 mt-0.5">${esc(m.venue || 'Venue TBD')} ${m.organizer ? '• ' + esc(m.organizer) : ''}</div>
+        </button>
+      `).join('') : `
+        <div class="bg-white rounded-2xl border border-dashed border-slate-300 p-6 text-center space-y-2">
+          <div class="text-xs text-slate-500">No GM meetings logged yet.</div>
+          ${canEdit('meetings') ? `<button type="button" id="btnEmptyAddMtg" class="px-4 py-2 rounded-xl bg-indigo-600 text-white text-xs font-bold">+ Add First GM Meeting</button>` : ''}
+        </div>
+      `}
+    </div>
+  `;
+  bindEventCardClicks(root);
+  document.getElementById('btnEmptyAddMtg')?.addEventListener('click', () => openAddRecordModal('meetings'));
+}
+
+// ==================== RENDER: PROTOCOL & LINKED ROOMS ====================
+function renderProtocolView(root) {
+  root.innerHTML = `
+    <div class="flex bg-white p-1 rounded-xl border border-slate-200">
+      <button type="button" id="btnProtReq" class="flex-1 py-2 rounded-lg text-xs font-bold ${ui.protocolSub === 'requests' ? 'bg-violet-600 text-white' : 'text-slate-600'}">Protocol Duties (${state.protocol.length})</button>
+      <button type="button" id="btnProtRooms" class="flex-1 py-2 rounded-lg text-xs font-bold ${ui.protocolSub === 'rooms' ? 'bg-violet-600 text-white' : 'text-slate-600'}">Linked Rooms (${state.rooms.length})</button>
+    </div>
+    ${ui.protocolSub === 'requests' ? `
+      <div class="space-y-2.5">
+        ${state.protocol.length ? state.protocol.sort((a,b) => (a.eventDate||'').localeCompare(b.eventDate||'')).map(p => `
+          <button type="button" data-open-event="protocol::${esc(p.id)}"
+            class="w-full text-left bg-white rounded-2xl border border-slate-200 p-3.5 shadow-xs hover:border-violet-300 transition">
+            <div class="flex items-center justify-between gap-2 mb-1">
+              <div class="flex items-center gap-1.5 flex-wrap">
+                <span class="px-2 py-0.5 rounded-md text-[10px] font-bold bg-violet-100 text-violet-700">${esc(p.category || 'Protocol')}</span>
+                <span class="text-xs font-bold text-slate-600">${fmtDateShort(p.eventDate)} ${p.startTime ? '• ' + esc(p.startTime) : ''}</span>
+              </div>
+              ${renderReadinessBadge('protocol', p.id, p.eventDate)}
+            </div>
+            <div class="text-sm font-extrabold text-slate-900">${esc(p.location || p.category)}</div>
+            <div class="text-xs text-slate-500 mt-0.5">${esc(p.visitors || 'VIP')} (${esc(p.totalPersons || 1)} pax) ${p.linkedRoom ? '• Room: ' + esc(p.linkedRoom) : ''}</div>
+          </button>
+        `).join('') : `
+          <div class="bg-white rounded-2xl border border-dashed border-slate-300 p-6 text-center space-y-2">
+            <div class="text-xs text-slate-500">No protocol duties logged yet.</div>
+            ${canEdit('protocol') ? `<button type="button" id="btnEmptyAddProt" class="px-4 py-2 rounded-xl bg-violet-600 text-white text-xs font-bold">+ Add Protocol Duty</button>` : ''}
+          </div>
+        `}
+      </div>
+    ` : `
+      <div class="space-y-2">
+        ${state.rooms.map(r => `
+          <div class="bg-white rounded-2xl border border-slate-200 p-3.5 shadow-xs">
+            <div class="flex items-center justify-between">
+              <span class="px-2 py-0.5 rounded-md text-[10px] font-extrabold bg-slate-900 text-white">${esc(r.id)}</span>
+              <span class="text-[11px] font-bold text-emerald-700">${esc(r.status)}</span>
+            </div>
+            <div class="text-sm font-bold text-slate-900 mt-1">${esc(r.guest)}</div>
+            <div class="text-xs text-slate-500">${fmtDateShort(r.from)} → ${fmtDateShort(r.to)} • ${esc(r.ref)}</div>
+          </div>
+        `).join('')}
+      </div>
+    `}
+  `;
+  document.getElementById('btnProtReq')?.addEventListener('click', () => { ui.protocolSub = 'requests'; renderApp(); });
+  document.getElementById('btnProtRooms')?.addEventListener('click', () => { ui.protocolSub = 'rooms'; renderApp(); });
+  document.getElementById('btnEmptyAddProt')?.addEventListener('click', () => openAddRecordModal('protocol'));
+  bindEventCardClicks(root);
+}
+
+// ==================== RENDER: BLW HOLIDAYS (2027) ====================
+function renderBlwCalendarView(root) {
+  const q = ui.blwSearch.toLowerCase();
+  const filtered = state.blwHolidays.filter(h => {
+    if (!matchesBlwCat(h)) return false;
+    if (ui.blwType !== 'all' && h.type !== ui.blwType) return false;
+    if (q && !`${h.name} ${h.date} ${h.day} ${h.notes}`.toLowerCase().includes(q)) return false;
+    return true;
+  }).sort((a,b) => a.date.localeCompare(b.date));
+
+  const ghCount = filtered.filter(h => h.type === 'GH').length;
+  const rhCount = filtered.filter(h => h.type === 'RH').length;
+
+  root.innerHTML = `
+    <div class="bg-gradient-to-r from-emerald-600 to-teal-700 text-white rounded-2xl p-3.5 shadow-sm">
+      <div class="flex items-center justify-between">
+        <div>
+          <div class="text-xs font-bold uppercase tracking-wider text-emerald-100">Official BLW Calendar • 2027</div>
+          <div class="text-base font-extrabold mt-0.5">${ghCount} Gazetted (GH) • ${rhCount} Restricted (RH)</div>
+        </div>
+        <i data-lucide="calendar-days" class="w-7 h-7 text-emerald-100"></i>
+      </div>
+    </div>
+
+    <!-- Staff Category Filter -->
+    <div class="bg-white rounded-2xl border border-slate-200 p-2.5 space-y-2">
+      <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Staff Category Applicability</div>
+      <div class="grid grid-cols-4 gap-1">
+        ${[['office','Office'],['workshop','Workshop'],['line','Line Staff'],['all','All']].map(([k,l]) => `
+          <button type="button" data-blw-cat="${k}" class="py-1.5 rounded-lg text-[11px] font-bold transition ${ui.blwCategory === k ? 'bg-emerald-600 text-white' : 'bg-slate-100 text-slate-600'}">${l}</button>
+        `).join('')}
+      </div>
+      <div class="flex items-center gap-1.5">
+        ${[['all','All'],['GH','Gazetted (GH)'],['RH','Restricted (RH)']].map(([k,l]) => `
+          <button type="button" data-blw-type="${k}" class="px-3 py-1 rounded-full text-[11px] font-bold border ${ui.blwType === k ? 'bg-slate-900 text-white border-slate-900' : 'bg-white text-slate-600 border-slate-200'}">${l}</button>
+        `).join('')}
+      </div>
+    </div>
+
+    <input id="blwSearchInput" type="search" value="${esc(ui.blwSearch)}" placeholder="Search holiday name, month, or date..."
+      class="w-full px-3.5 py-2.5 rounded-xl bg-white border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+
+    <div class="space-y-2">
+      ${filtered.map(h => `
+        <div class="bg-white rounded-2xl border border-slate-200 p-3 flex items-center justify-between gap-2.5 shadow-xs">
+          <div class="min-w-0">
+            <div class="flex items-center gap-1.5 flex-wrap">
+              <span class="px-2 py-0.5 rounded-md text-[10px] font-extrabold ${h.type === 'GH' ? 'bg-rose-600 text-white' : 'bg-emerald-600 text-white'}">${esc(h.type)}</span>
+              <span class="text-xs font-bold text-slate-800">${fmtDateShort(h.date)}</span>
+              <span class="text-[11px] text-slate-400">(${esc(h.day)})</span>
+            </div>
+            <div class="text-sm font-bold text-slate-900 mt-1">${esc(h.name)}</div>
+            ${h.notes ? `<div class="text-[11px] text-amber-700 mt-0.5">${esc(h.notes)}</div>` : ''}
+          </div>
+          <div class="flex flex-col items-end gap-1 shrink-0 text-[9px] font-bold">
+            <span class="px-1.5 py-0.5 rounded ${h.office ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-400 line-through'}">Office</span>
+            <span class="px-1.5 py-0.5 rounded ${h.workshop ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-400 line-through'}">Workshop</span>
+            <span class="px-1.5 py-0.5 rounded ${h.line ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-400 line-through'}">Line</span>
+          </div>
+        </div>
+      `).join('')}
+    </div>
+  `;
+
+  root.querySelectorAll('[data-blw-cat]').forEach(b => b.addEventListener('click', () => { ui.blwCategory = b.getAttribute('data-blw-cat'); renderApp(); }));
+  root.querySelectorAll('[data-blw-type]').forEach(b => b.addEventListener('click', () => { ui.blwType = b.getAttribute('data-blw-type'); renderApp(); }));
+  document.getElementById('blwSearchInput')?.addEventListener('input', e => { ui.blwSearch = e.target.value; renderBlwCalendarView(root); lucide.createIcons(); });
+}
+
+// ==================== RENDER: NITYA (HOMEWORK & SCHOOL EVENTS) ====================
+function renderNityaView(root) {
+  const hwAll = state.nitya.filter(n => n.entryType === 'Homework');
+  const hwPending = hwAll.filter(n => n.status !== 'Done');
+  const hwList = ui.nityaShowDone ? hwAll : hwPending;
+  const events = state.nitya.filter(n => n.entryType !== 'Homework').sort((a,b) => (a.date||'').localeCompare(b.date||''));
+
+  root.innerHTML = `
+    <div class="bg-gradient-to-r from-pink-600 to-rose-500 text-white rounded-2xl p-3.5 shadow-sm flex items-center justify-between">
+      <div>
+        <div class="text-xs font-bold uppercase tracking-wider text-pink-100">Nitya • School &amp; Homework</div>
+        <div class="text-base font-extrabold mt-0.5">${hwPending.length} Pending Homework • ${events.length} Events</div>
+      </div>
+      <i data-lucide="backpack" class="w-7 h-7 text-pink-100"></i>
+    </div>
+
+    <div class="flex bg-white p-1 rounded-xl border border-slate-200">
+      <button type="button" id="btnNityaHw" class="flex-1 py-2 rounded-lg text-xs font-bold ${ui.nityaSub === 'homework' ? 'bg-pink-600 text-white' : 'text-slate-600'}">Homework (${hwPending.length})</button>
+      <button type="button" id="btnNityaEv" class="flex-1 py-2 rounded-lg text-xs font-bold ${ui.nityaSub === 'events' ? 'bg-pink-600 text-white' : 'text-slate-600'}">School Events (${events.length})</button>
+    </div>
+
+    ${ui.nityaSub === 'homework' ? `
+      <div class="flex items-center justify-between px-1">
+        <span class="text-xs font-bold text-slate-500">Homework Checklist</span>
+        <label class="flex items-center gap-1.5 text-xs text-slate-600 cursor-pointer">
+          <input id="chkShowDoneHw" type="checkbox" ${ui.nityaShowDone ? 'checked' : ''} class="rounded text-pink-600" />
+          Show completed
+        </label>
+      </div>
+      <div class="space-y-2">
+        ${hwList.length ? hwList.map(h => {
+          const isDone = h.status === 'Done';
+          const isOverdue = !isDone && h.date && h.date < TODAY_ISO;
+          return `
+            <div class="bg-white rounded-2xl border ${isOverdue ? 'border-rose-300 bg-rose-50/40' : 'border-slate-200'} p-3.5 flex items-start gap-3 shadow-xs">
+              <button type="button" data-toggle-todo="homework::${esc(h.id)}" ${!canEdit('nitya') ? 'disabled' : ''}
+                class="mt-0.5 w-6 h-6 rounded-lg border-2 flex items-center justify-center shrink-0 transition ${isDone ? 'bg-emerald-500 border-emerald-500 text-white' : 'border-pink-400 hover:bg-pink-50'}">
+                ${isDone ? '<i data-lucide="check" class="w-3.5 h-3.5"></i>' : ''}
+              </button>
+              <div class="min-w-0 flex-1">
+                <div class="text-sm font-bold ${isDone ? 'line-through text-slate-400' : 'text-slate-900'}">${esc(h.title)}</div>
+                <div class="flex items-center gap-1.5 flex-wrap mt-1">
+                  ${h.subject ? `<span class="px-2 py-0.5 rounded-md text-[10px] font-bold bg-pink-100 text-pink-700">${esc(h.subject)}</span>` : ''}
+                  ${h.date ? `<span class="text-[11px] font-semibold ${isOverdue ? 'text-rose-600' : 'text-slate-500'}">${isOverdue ? 'Overdue: ' : 'Due '}${fmtDateShort(h.date)}</span>` : ''}
+                  ${h.priority ? `<span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-slate-100 text-slate-600">${esc(h.priority)}</span>` : ''}
+                </div>
+                ${h.notes ? `<p class="text-xs text-slate-500 mt-1">${esc(h.notes)}</p>` : ''}
+              </div>
+            </div>
+          `;
+        }).join('') : `
+          <div class="bg-white rounded-2xl border border-dashed border-slate-300 p-6 text-center space-y-2">
+            <div class="text-xs text-slate-500">No pending homework!</div>
+            ${canEdit('nitya') ? `<button type="button" id="btnEmptyAddNitya" class="px-4 py-2 rounded-xl bg-pink-600 text-white text-xs font-bold">+ Add Homework / Event</button>` : ''}
+          </div>
+        `}
+      </div>
+    ` : `
+      <div class="space-y-2.5">
+        ${events.length ? events.map(ev => `
+          <button type="button" data-open-event="nitya::${esc(ev.id)}"
+            class="w-full text-left bg-white rounded-2xl border border-slate-200 p-3.5 shadow-xs hover:border-pink-300 transition">
+            <div class="flex items-center justify-between gap-2 mb-1">
+              <div class="flex items-center gap-1.5 flex-wrap">
+                <span class="px-2 py-0.5 rounded-md text-[10px] font-bold bg-pink-100 text-pink-700">${esc(ev.entryType)}</span>
+                <span class="text-xs font-bold text-slate-600">${fmtDateShort(ev.date)} ${ev.time ? '• ' + esc(ev.time) : ''}</span>
+              </div>
+              ${renderReadinessBadge('nitya', ev.id, ev.date)}
+            </div>
+            <div class="text-sm font-extrabold text-slate-900">${esc(ev.title)}</div>
+            <div class="text-xs text-slate-500 mt-0.5">${esc(ev.subject || ev.location || 'School Event')}</div>
+          </button>
+        `).join('') : `
+          <div class="bg-white rounded-2xl border border-dashed border-slate-300 p-6 text-center space-y-2">
+            <div class="text-xs text-slate-500">No upcoming school events yet (PTMs, competitions, exams).</div>
+            ${canEdit('nitya') ? `<button type="button" id="btnEmptyAddNityaEv" class="px-4 py-2 rounded-xl bg-pink-600 text-white text-xs font-bold">+ Add School Event</button>` : ''}
+          </div>
+        `}
+      </div>
+    `}
+  `;
+
+  document.getElementById('btnNityaHw')?.addEventListener('click', () => { ui.nityaSub = 'homework'; renderApp(); });
+  document.getElementById('btnNityaEv')?.addEventListener('click', () => { ui.nityaSub = 'events'; renderApp(); });
+  document.getElementById('chkShowDoneHw')?.addEventListener('change', e => { ui.nityaShowDone = e.target.checked; renderApp(); });
+  document.getElementById('btnEmptyAddNitya')?.addEventListener('click', () => openAddRecordModal('nitya'));
+  document.getElementById('btnEmptyAddNityaEv')?.addEventListener('click', () => openAddRecordModal('nitya'));
+  bindEventCardClicks(root);
+  bindTodoToggles(root);
+}
+
+// ==================== RENDER: ALL MODULES DRAWER VIEW ====================
+function renderMoreModulesView(root) {
+  const permitted = getPermittedModules();
+  root.innerHTML = `
+    <div class="grid grid-cols-2 gap-2.5">
+      ${permitted.map(m => `
+        <button type="button" data-go-mod="${esc(m.key)}"
+          class="bg-white rounded-2xl border border-slate-200 p-4 text-left shadow-xs hover:border-indigo-300 active:scale-[0.98] transition">
+          <div class="w-10 h-10 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center mb-2.5">
+            <i data-lucide="${esc(m.icon || 'folder')}" class="w-5 h-5"></i>
+          </div>
+          <div class="text-sm font-extrabold text-slate-900">${esc(m.label)}</div>
+          <div class="text-[11px] text-slate-500 mt-0.5 line-clamp-2">${esc(m.desc || m.sheetName)}</div>
+          <div class="mt-2 text-[10px] font-bold uppercase text-indigo-600">${esc(getAccess(currentUser, m.key))} Access</div>
+        </button>
+      `).join('')}
+    </div>
+  `;
+  root.querySelectorAll('[data-go-mod]').forEach(b => b.addEventListener('click', () => { activeView = b.getAttribute('data-go-mod'); renderApp(); }));
+}
+
+// ==================== RENDER: CUSTOM MODULE VIEW ====================
+function renderCustomModuleView(root, mod) {
+  const rows = state.customData[mod.key] || [];
+  root.innerHTML = `
+    <div class="bg-white rounded-2xl border border-slate-200 p-3.5">
+      <div class="text-sm font-extrabold text-slate-900">${esc(mod.label)}</div>
+      <div class="text-xs text-slate-500">${esc(mod.desc || 'Custom Google Sheet tab: ' + mod.sheetName)}</div>
+    </div>
+    <div class="space-y-2">
+      ${rows.length ? rows.map(r => `
+        <button type="button" data-open-event="${esc(mod.key)}::${esc(r.id)}"
+          class="w-full text-left bg-white rounded-2xl border border-slate-200 p-3.5 shadow-xs">
+          <div class="flex items-center justify-between mb-1">
+            <span class="text-xs font-bold text-slate-500">${fmtDateShort(r.date)}</span>
+            ${renderReadinessBadge(mod.key, r.id, r.date)}
+          </div>
+          <div class="text-sm font-bold text-slate-900">${esc(r.title)}</div>
+          ${r.notes ? `<div class="text-xs text-slate-500 mt-0.5">${esc(r.notes)}</div>` : ''}
+        </button>
+      `).join('') : `<div class="bg-white rounded-2xl border border-dashed border-slate-300 p-6 text-center text-xs text-slate-500">No entries yet in ${esc(mod.label)}.</div>`}
+    </div>
+  `;
+  bindEventCardClicks(root);
+}
+
+// ==================== RENDER: ADMIN HUB ====================
+function renderAdminView(root) {
+  const gasUrl = getGasUrl();
+  root.innerHTML = `
+    <div class="flex bg-white p-1 rounded-xl border border-slate-200">
+      <button type="button" id="btnAdmUsers" class="flex-1 py-2 rounded-lg text-xs font-bold ${ui.adminSub === 'users' ? 'bg-slate-900 text-white' : 'text-slate-600'}">Users (${state.users.length})</button>
+      <button type="button" id="btnAdmMods" class="flex-1 py-2 rounded-lg text-xs font-bold ${ui.adminSub === 'modules' ? 'bg-slate-900 text-white' : 'text-slate-600'}">Tabs (${state.modules.length})</button>
+      <button type="button" id="btnAdmGas" class="flex-1 py-2 rounded-lg text-xs font-bold ${ui.adminSub === 'gas' ? 'bg-slate-900 text-white' : 'text-slate-600'}">GAS Code.gs</button>
+    </div>
+
+    ${ui.adminSub === 'users' ? `
+      <div class="flex items-center justify-between">
+        <span class="text-xs font-bold text-slate-500">Manage Users &amp; Module Access</span>
+        <button type="button" id="btnNewUser" class="px-3 py-1.5 rounded-xl bg-indigo-600 text-white text-xs font-bold">+ Add User</button>
+      </div>
+      <div class="space-y-2.5">
+        ${state.users.map(u => `
+          <div class="bg-white rounded-2xl border border-slate-200 p-3.5 shadow-xs space-y-2">
+            <div class="flex items-start justify-between gap-2">
+              <div>
+                <div class="text-sm font-extrabold text-slate-900">${esc(u.displayName)} <span class="text-xs font-semibold text-slate-400">(@${esc(u.username)})</span></div>
+                <div class="text-xs text-slate-500">${esc(u.designation || '')} • Role: <b>${esc(u.role)}</b> • ${u.active ? '<span class="text-emerald-600 font-semibold">Active</span>' : '<span class="text-rose-600 font-semibold">Inactive</span>'}</div>
+              </div>
+              <button type="button" data-edit-user="${esc(u.id)}" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-indigo-100 text-slate-700 text-xs font-bold">Edit</button>
+            </div>
+            <div class="flex flex-wrap gap-1">
+              ${state.modules.filter(m => m.active).map(m => {
+                const acc = getAccess(u, m.key);
+                const cls = acc === 'Edit' ? 'bg-indigo-100 text-indigo-700' : acc === 'View' ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-100 text-slate-400';
+                return `<span class="px-2 py-0.5 rounded-md text-[10px] font-bold ${cls}">${esc(m.label)}: ${esc(acc)}</span>`;
+              }).join('')}
+            </div>
+          </div>
+        `).join('')}
+      </div>
+    ` : ui.adminSub === 'modules' ? `
+      <div class="flex items-center justify-between">
+        <span class="text-xs font-bold text-slate-500">Active &amp; Custom Tabs (App Modules)</span>
+        <button type="button" id="btnNewMod" class="px-3 py-1.5 rounded-xl bg-indigo-600 text-white text-xs font-bold">+ New Tab</button>
+      </div>
+      <div class="space-y-2">
+        ${state.modules.map(m => `
+          <div class="bg-white rounded-2xl border border-slate-200 p-3.5 flex items-center justify-between gap-2">
+            <div class="min-w-0">
+              <div class="text-sm font-bold text-slate-900">${esc(m.label)}</div>
+              <div class="text-xs text-slate-500">Sheet Tab: <b>${esc(m.sheetName)}</b></div>
+            </div>
+            <button type="button" data-toggle-mod="${esc(m.key)}"
+              class="px-3 py-1 rounded-full text-xs font-bold ${m.active ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-100 text-slate-500'}">
+              ${m.active ? 'Active' : 'Hidden'}
+            </button>
+          </div>
+        `).join('')}
+      </div>
+    ` : `
+      <div class="bg-white rounded-2xl border border-slate-200 p-4 space-y-3">
+        <div class="flex items-center justify-between gap-2">
+          <div class="text-sm font-extrabold text-slate-900">Google Apps Script Sync URL</div>
+          <span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${isCustomGasUrl() ? 'bg-amber-100 text-amber-800' : 'bg-emerald-100 text-emerald-700'}">${isCustomGasUrl() ? 'Custom URL' : 'Built-in Default'}</span>
+        </div>
+        <input id="gasUrlInput" type="url" value="${esc(gasUrl)}" placeholder="https://script.google.com/macros/s/.../exec"
+          class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+        <div class="flex flex-wrap gap-2">
+          <button type="button" id="btnSaveGasUrl" class="flex-1 py-2.5 px-3 rounded-xl bg-indigo-600 text-white text-xs font-bold">Save &amp; Sync</button>
+          <button type="button" id="btnResetGasUrl" class="px-3 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold">Reset Default</button>
+          <button type="button" id="btnCopyGasCode" class="px-3 py-2.5 rounded-xl bg-slate-900 text-white text-xs font-bold flex items-center gap-1.5">
+            <i data-lucide="copy" class="w-3.5 h-3.5"></i>Copy Code.gs
+          </button>
+        </div>
+        <p class="text-[11px] text-slate-500 leading-relaxed">
+          This upgraded <b>Code.gs</b> verifies each user's username &amp; PIN on the server and returns <b>only</b> their permitted tabs plus matching <code>Action Checklists</code> rows.
+        </p>
+        <pre id="gasCodePre" class="bg-slate-900 text-slate-100 rounded-xl p-3 text-[10px] overflow-x-auto max-h-64 leading-relaxed">${esc(getGasScriptCode())}</pre>
+      </div>
+    `}
+  `;
+
+  document.getElementById('btnAdmUsers')?.addEventListener('click', () => { ui.adminSub = 'users'; renderApp(); });
+  document.getElementById('btnAdmMods')?.addEventListener('click', () => { ui.adminSub = 'modules'; renderApp(); });
+  document.getElementById('btnAdmGas')?.addEventListener('click', () => { ui.adminSub = 'gas'; renderApp(); });
+  document.getElementById('btnNewUser')?.addEventListener('click', () => openUserModal(null));
+  document.getElementById('btnNewMod')?.addEventListener('click', () => openModuleModal());
+  root.querySelectorAll('[data-edit-user]').forEach(b => b.addEventListener('click', () => {
+    const u = state.users.find(x => x.id === b.getAttribute('data-edit-user'));
+    if (u) openUserModal(u);
+  }));
+  root.querySelectorAll('[data-toggle-mod]').forEach(b => b.addEventListener('click', () => {
+    const m = state.modules.find(x => x.key === b.getAttribute('data-toggle-mod'));
+    if (m) { m.active = !m.active; saveLocalState(); postToGas({ action: 'saveModule', module: m }); renderApp(); showToast(`${m.label} ${m.active ? 'enabled' : 'hidden'}`); }
+  }));
+  document.getElementById('btnSaveGasUrl')?.addEventListener('click', () => {
+    setGasUrl(document.getElementById('gasUrlInput').value);
+    renderApp();
+    syncFromGas(true);
+  });
+  document.getElementById('btnResetGasUrl')?.addEventListener('click', () => {
+    resetGasUrl();
+    showToast('Reset to built-in GAS URL');
+    renderApp();
+    syncFromGas(true);
+  });
+  document.getElementById('btnCopyGasCode')?.addEventListener('click', () => copyText(getGasScriptCode(), 'Code.gs copied to clipboard!'));
+}
+
+// ==================== MODALS: EVENT DETAIL & DYNAMIC CHECKLISTS ====================
+function openModal(title, subtitle, bodyHtml) {
+  document.getElementById('modalTitle').textContent = title;
+  document.getElementById('modalSubtitle').textContent = subtitle || '';
+  document.getElementById('modalBody').innerHTML = bodyHtml;
+  document.getElementById('modalOverlay').classList.remove('hidden');
+  lucide.createIcons();
+}
+
+function closeModal() {
+  document.getElementById('modalOverlay').classList.add('hidden');
+}
+
+function findEventRecord(modKey, id) {
+  if (modKey === 'meetings') return state.meetings.find(x => x.id === id);
+  if (modKey === 'protocol') return state.protocol.find(x => x.id === id);
+  if (modKey === 'nitya') return state.nitya.find(x => x.id === id);
+  return (state.customData[modKey] || []).find(x => x.id === id);
+}
+
+function openEventDetailModal(modKey, id) {
+  const rec = findEventRecord(modKey, id);
+  if (!rec) return;
+  const tasks = getTasksFor(modKey, id);
+  const doneCount = tasks.filter(t => t.status === 'Done').length;
+  const pct = tasks.length ? Math.round((doneCount / tasks.length) * 100) : 0;
+  const title = rec.title || rec.location || rec.category || id;
+  const date = rec.date || rec.eventDate || '';
+  const presets = CHECKLIST_PRESETS[modKey] || [];
+  const editable = canEdit(modKey);
+
+  const metaLines = [];
+  if (date) metaLines.push(`Date: ${fmtDateShort(date)}${rec.startTime || rec.time ? ' • ' + (rec.startTime || rec.time) : ''}`);
+  if (rec.venue || rec.location) metaLines.push(`Venue: ${rec.venue || rec.location}`);
+  if (rec.visitors) metaLines.push(`Visitors: ${rec.visitors} (${rec.totalPersons || 1} pax)`);
+  if (rec.linkedRoom) metaLines.push(`Linked Room: ${rec.linkedRoom}`);
+  if (rec.subject) metaLines.push(`Subject: ${rec.subject}`);
+  if (rec.remarks || rec.notes) metaLines.push(`Notes: ${rec.remarks || rec.notes}`);
+
+  const html = `
+    <div class="bg-slate-50 rounded-2xl p-3 space-y-1 text-xs text-slate-700">
+      ${metaLines.map(l => `<div>${esc(l)}</div>`).join('') || '<div>No additional notes.</div>'}
+    </div>
+
+    <!-- Readiness Progress -->
+    <div class="space-y-2">
+      <div class="flex items-center justify-between">
+        <div class="text-xs font-extrabold uppercase tracking-wider text-slate-700">Readiness Checklist</div>
+        <span class="text-xs font-bold ${tasks.length && doneCount === tasks.length ? 'text-emerald-600' : 'text-indigo-600'}">${doneCount}/${tasks.length} Done</span>
+      </div>
+      ${tasks.length ? `
+        <div class="w-full h-2 bg-slate-100 rounded-full overflow-hidden">
+          <div class="h-full bg-emerald-500 transition-all" style="width:${pct}%"></div>
+        </div>
+      ` : ''}
+
+      <div class="space-y-1.5">
+        ${tasks.length ? tasks.map(t => {
+          const done = t.status === 'Done';
+          return `
+            <div class="flex items-start gap-2.5 p-2.5 rounded-xl border ${done ? 'bg-slate-50 border-slate-100' : 'bg-white border-slate-200'}">
+              <button type="button" data-modal-toggle-task="${esc(t.id)}" ${!editable ? 'disabled' : ''}
+                class="mt-0.5 w-5 h-5 rounded-md border-2 flex items-center justify-center shrink-0 ${done ? 'bg-emerald-500 border-emerald-500 text-white' : 'border-indigo-400'}">
+                ${done ? '<i data-lucide="check" class="w-3 h-3"></i>' : ''}
+              </button>
+              <div class="min-w-0 flex-1">
+                <div class="text-xs font-semibold ${done ? 'line-through text-slate-400' : 'text-slate-800'}">${esc(t.taskText)}</div>
+                ${(t.assignedTo || t.dueDate) ? `<div class="text-[10px] text-slate-500 mt-0.5">${t.assignedTo ? 'Owner: ' + esc(t.assignedTo) : ''}${t.assignedTo && t.dueDate ? ' • ' : ''}${t.dueDate ? 'Due ' + fmtDateShort(t.dueDate) : ''}</div>` : ''}
+              </div>
+              ${editable ? `<button type="button" data-del-task="${esc(t.id)}" class="p-1 text-slate-400 hover:text-rose-600"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>` : ''}
+            </div>
+          `;
+        }).join('') : `<div class="text-xs text-slate-400 py-2">No checklist items yet. Add one below or tap a starter kit.</div>`}
+      </div>
+    </div>
+
+    ${editable ? `
+      ${presets.length ? `
+        <div class="space-y-1.5">
+          <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">1-Tap Starter Kits</div>
+          <div class="flex flex-wrap gap-1.5">
+            ${presets.map((p, idx) => `
+              <button type="button" data-apply-preset="${idx}"
+                class="px-2.5 py-1.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-xs font-bold transition">${esc(p.label)}</button>
+            `).join('')}
+          </div>
+        </div>
+      ` : ''}
+
+      <form id="addTaskForm" class="pt-2 border-t border-slate-100 space-y-2">
+        <div class="text-[11px] font-bold text-slate-600">Add Custom Checklist Item</div>
+        <input id="newTaskText" type="text" required placeholder="e.g. Confirm vehicle / Prepare talking points / Buy dress"
+          class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+        <div class="grid grid-cols-2 gap-2">
+          <input id="newTaskOwner" type="text" placeholder="Assigned To (optional)" class="px-3 py-2 rounded-xl border border-slate-300 text-xs" />
+          <input id="newTaskDue" type="date" value="${esc(date)}" class="px-3 py-2 rounded-xl border border-slate-300 text-xs" />
+        </div>
+        <button type="submit" class="w-full py-2.5 rounded-xl bg-slate-900 text-white text-xs font-bold">+ Add Checklist Item</button>
+      </form>
+    ` : ''}
+  `;
+
+  openModal(title, `${modKey.toUpperCase()} • ${id}`, html);
+
+  const body = document.getElementById('modalBody');
+  body.querySelectorAll('[data-modal-toggle-task]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const tid = btn.getAttribute('data-modal-toggle-task');
+      const task = state.checklists.find(t => t.id === tid);
+      if (!task) return;
+      task.status = task.status === 'Done' ? 'Pending' : 'Done';
+      saveLocalState();
+      postToGas({ action: 'upsertChecklist', task });
+      openEventDetailModal(modKey, id);
+      renderApp();
+    });
+  });
+  body.querySelectorAll('[data-del-task]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const tid = btn.getAttribute('data-del-task');
+      state.checklists = state.checklists.filter(t => t.id !== tid);
+      saveLocalState();
+      postToGas({ action: 'deleteChecklist', taskId: tid });
+      openEventDetailModal(modKey, id);
+      renderApp();
+    });
+  });
+  body.querySelectorAll('[data-apply-preset]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const preset = presets[Number(btn.getAttribute('data-apply-preset'))];
+      if (!preset) return;
+      preset.items.forEach(text => {
+        if (tasks.some(t => t.taskText.toLowerCase() === text.toLowerCase())) return;
+        const task = { id: nextSeqId('TSK-2026', state.checklists), parentModule: modKey, parentId: id, parentTitle: title, taskText: text, assignedTo: '', dueDate: date, status: 'Pending', notes: '' };
+        state.checklists.push(task);
+        postToGas({ action: 'upsertChecklist', task });
+      });
+      saveLocalState();
+      showToast('Starter kit added');
+      openEventDetailModal(modKey, id);
+      renderApp();
+    });
+  });
+  document.getElementById('addTaskForm')?.addEventListener('submit', e => {
+    e.preventDefault();
+    const txt = document.getElementById('newTaskText').value.trim();
+    if (!txt) return;
+    const task = {
+      id: nextSeqId('TSK-2026', state.checklists),
+      parentModule: modKey, parentId: id, parentTitle: title,
+      taskText: txt,
+      assignedTo: document.getElementById('newTaskOwner').value.trim(),
+      dueDate: document.getElementById('newTaskDue').value,
+      status: 'Pending', notes: ''
+    };
+    state.checklists.push(task);
+    saveLocalState();
+    postToGas({ action: 'upsertChecklist', task });
+    showToast('Checklist item added');
+    openEventDetailModal(modKey, id);
+    renderApp();
+  });
+}
+
+// ==================== MODAL: ADD NEW RECORD ====================
+function openAddRecordModal(defaultMod) {
+  const editableMods = getPermittedModules().filter(m => m.key !== 'blw_calendar' && canEdit(m.key));
+  if (!editableMods.length) return;
+  let targetMod = (defaultMod && editableMods.some(m => m.key === defaultMod)) ? defaultMod : editableMods[0].key;
+  const presetDate = ui.selectedDate || TODAY_ISO;
+
+  function renderFormFields(modKey) {
+    if (modKey === 'staff') {
+      return `
+        <input name="staffName" required placeholder="Staff Name *" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs" />
+        <input name="designation" required placeholder="Designation (e.g. Steno to GM BLW) *" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs" />
+        <div class="grid grid-cols-2 gap-2">
+          <select name="category" class="px-3 py-2 rounded-xl border border-slate-300 text-xs"><option>Leave</option><option>On Duty</option><option>Tour</option><option>Training</option><option>Half Day</option></select>
+          <input name="subtype" placeholder="Subtype (CL / LAP / Tour)" class="px-3 py-2 rounded-xl border border-slate-300 text-xs" />
+        </div>
+        <div class="grid grid-cols-2 gap-2">
+          <div><label class="text-[10px] text-slate-500">From</label><input name="dateFrom" type="date" value="${presetDate}" required class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs" /></div>
+          <div><label class="text-[10px] text-slate-500">To</label><input name="dateTo" type="date" value="${presetDate}" required class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs" /></div>
+        </div>
+        <div class="grid grid-cols-2 gap-2">
+          <select name="gmInformed" class="px-3 py-2 rounded-xl border border-slate-300 text-xs"><option value="Yes">GM Informed: Yes</option><option value="No">GM Informed: No</option></select>
+          <select name="status" class="px-3 py-2 rounded-xl border border-slate-300 text-xs"><option>Approved</option><option>Pending</option><option>Noted</option></select>
+        </div>
+        <textarea name="remarks" rows="2" placeholder="Remarks / Tour details" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs"></textarea>
+      `;
+    }
+    if (modKey === 'meetings') {
+      return `
+        <input name="title" required placeholder="Meeting / Function Title *" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs" />
+        <div class="grid grid-cols-2 gap-2">
+          <select name="type" class="px-3 py-2 rounded-xl border border-slate-300 text-xs"><option>Meeting</option><option>Official Function</option><option>Inspection</option><option>Celebration</option><option>Review</option></select>
+          <input name="venue" placeholder="Venue / Room" class="px-3 py-2 rounded-xl border border-slate-300 text-xs" />
+        </div>
+        <div class="grid grid-cols-2 gap-2">
+          <input name="date" type="date" value="${presetDate}" required class="px-3 py-2 rounded-xl border border-slate-300 text-xs" />
+          <input name="startTime" type="time" value="11:00" class="px-3 py-2 rounded-xl border border-slate-300 text-xs" />
+        </div>
+        <input name="organizer" placeholder="Organizer / Host" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs" />
+        <textarea name="remarks" rows="2" placeholder="Agenda / Notes" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs"></textarea>
+        <label class="flex items-center gap-2 text-xs text-indigo-700 font-semibold"><input type="checkbox" name="autoKit" /> Auto-add Formal Function Checklist (Minute-to-minute, Talking points, Vehicle)</label>
+      `;
+    }
+    if (modKey === 'protocol') {
+      return `
+        <select name="category" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs"><option>Darshan Protocol</option><option>VIP Itinerary</option><option>Station Receive/See-off</option><option>Escort / Vehicle</option></select>
+        <input name="location" required placeholder="Temple / Venue / Route *" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs" />
+        <input name="visitors" required placeholder="Visitor / VIP Name(s) *" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs" />
+        <div class="grid grid-cols-3 gap-2">
+          <input name="eventDate" type="date" value="${presetDate}" required class="px-2 py-2 rounded-xl border border-slate-300 text-xs" />
+          <input name="startTime" type="time" value="09:00" class="px-2 py-2 rounded-xl border border-slate-300 text-xs" />
+          <input name="totalPersons" type="number" min="1" value="1" placeholder="Pax" class="px-2 py-2 rounded-xl border border-slate-300 text-xs" />
+        </div>
+        <input name="linkedRoom" placeholder="Linked OGH / ORH Room (optional)" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs" />
+        <textarea name="remarks" rows="2" placeholder="Itinerary / Vehicle / Notes" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs"></textarea>
+        <label class="flex items-center gap-2 text-xs text-violet-700 font-semibold"><input type="checkbox" name="autoKit" checked /> Auto-add VIP Protocol Checklist (Itinerary, Vehicle, Room, Pass)</label>
+      `;
+    }
+    if (modKey === 'nitya') {
+      return `
+        <div class="grid grid-cols-2 gap-2">
+          <select name="entryType" class="px-3 py-2 rounded-xl border border-slate-300 text-xs"><option>Homework</option><option>School Event</option><option>Competition</option><option>Exam</option><option>PTM</option><option>School Holiday</option></select>
+          <input name="subject" placeholder="Subject / Category (e.g. Maths)" class="px-3 py-2 rounded-xl border border-slate-300 text-xs" />
+        </div>
+        <input name="title" required placeholder="Title (e.g. Maths Worksheet / Fancy Dress) *" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs" />
+        <div class="grid grid-cols-2 gap-2">
+          <input name="date" type="date" value="${presetDate}" required class="px-3 py-2 rounded-xl border border-slate-300 text-xs" />
+          <select name="priority" class="px-3 py-2 rounded-xl border border-slate-300 text-xs"><option>Normal</option><option>High</option></select>
+        </div>
+        <textarea name="notes" rows="2" placeholder="Details / Dress or material needed" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs"></textarea>
+      `;
+    }
+    return `
+      <input name="title" required placeholder="Title *" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs" />
+      <input name="date" type="date" value="${presetDate}" required class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs" />
+      <textarea name="notes" rows="2" placeholder="Details / Notes" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs"></textarea>
+    `;
+  }
+
+  function mount() {
+    openModal('Add New Entry', 'Saves locally & syncs to Google Sheet', `
+      <form id="addRecordForm" class="space-y-3">
+        <div>
+          <label class="block text-[10px] font-bold uppercase text-slate-400 mb-1">Module</label>
+          <select id="addRecordModSelect" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-bold">
+            ${editableMods.map(m => `<option value="${esc(m.key)}" ${m.key === targetMod ? 'selected' : ''}>${esc(m.label)}</option>`).join('')}
+          </select>
+        </div>
+        <div id="addRecordFields" class="space-y-2.5">${renderFormFields(targetMod)}</div>
+        <button type="submit" class="w-full py-3 rounded-xl bg-indigo-600 text-white text-xs font-bold shadow-md">Save Entry</button>
+      </form>
+    `);
+
+    document.getElementById('addRecordModSelect').addEventListener('change', e => {
+      targetMod = e.target.value;
+      document.getElementById('addRecordFields').innerHTML = renderFormFields(targetMod);
+    });
+
+    document.getElementById('addRecordForm').addEventListener('submit', e => {
+      e.preventDefault();
+      const fd = new FormData(e.target);
+      const obj = Object.fromEntries(fd.entries());
+      let createdId = '';
+      let createdTitle = '';
+      let createdDate = '';
+
+      if (targetMod === 'staff') {
+        const rec = {
+          id: nextSeqId('STF-2026', state.staff), staffName: obj.staffName, designation: obj.designation,
+          category: obj.category, subtype: obj.subtype || '', dateFrom: obj.dateFrom, dateTo: obj.dateTo,
+          durationDays: daysBetweenInclusive(obj.dateFrom, obj.dateTo), gmInformed: obj.gmInformed,
+          status: obj.status, substitute: '', receivedAt: TODAY_ISO, source: 'App', remarks: obj.remarks || ''
+        };
+        state.staff.push(rec);
+        postToGas({ action: 'addRecord', module: 'staff', record: rec });
+      } else if (targetMod === 'meetings') {
+        createdId = nextSeqId('EVT-2026', state.meetings);
+        createdTitle = obj.title; createdDate = obj.date;
+        const rec = { id: createdId, type: obj.type, title: obj.title, date: obj.date, startTime: obj.startTime || '', venue: obj.venue || '', organizer: obj.organizer || '', status: 'Scheduled', source: 'App', remarks: obj.remarks || '' };
+        state.meetings.push(rec);
+        postToGas({ action: 'addRecord', module: 'meetings', record: rec });
+        if (obj.autoKit) {
+          CHECKLIST_PRESETS.meetings[1].items.forEach(txt => {
+            const t = { id: nextSeqId('TSK-2026', state.checklists), parentModule: 'meetings', parentId: createdId, parentTitle: createdTitle, taskText: txt, assignedTo: '', dueDate: createdDate, status: 'Pending', notes: '' };
+            state.checklists.push(t); postToGas({ action: 'upsertChecklist', task: t });
+          });
+        }
+      } else if (targetMod === 'protocol') {
+        createdId = nextSeqId('PROT-2026', state.protocol);
+        createdTitle = obj.location; createdDate = obj.eventDate;
+        const rec = { id: createdId, category: obj.category, eventDate: obj.eventDate, startTime: obj.startTime || '', location: obj.location, visitors: obj.visitors, totalPersons: Number(obj.totalPersons || 1), linkedRoom: obj.linkedRoom || '', status: 'Requested', source: 'App', remarks: obj.remarks || '' };
+        state.protocol.push(rec);
+        postToGas({ action: 'addRecord', module: 'protocol', record: rec });
+        if (obj.autoKit) {
+          CHECKLIST_PRESETS.protocol[0].items.forEach(txt => {
+            const t = { id: nextSeqId('TSK-2026', state.checklists), parentModule: 'protocol', parentId: createdId, parentTitle: createdTitle, taskText: txt, assignedTo: '', dueDate: createdDate, status: 'Pending', notes: '' };
+            state.checklists.push(t); postToGas({ action: 'upsertChecklist', task: t });
+          });
+        }
+      } else if (targetMod === 'nitya') {
+        const rec = { id: nextSeqId('NTY-2026', state.nitya), entryType: obj.entryType, title: obj.title, subject: obj.subject || '', date: obj.date, time: '', priority: obj.priority || 'Normal', status: 'Pending', location: '', source: 'App', notes: obj.notes || '' };
+        state.nitya.push(rec);
+        postToGas({ action: 'addRecord', module: 'nitya', record: rec });
+      } else {
+        if (!state.customData[targetMod]) state.customData[targetMod] = [];
+        const rec = { id: nextSeqId('CST-2026', state.customData[targetMod]), title: obj.title, date: obj.date, notes: obj.notes || '' };
+        state.customData[targetMod].push(rec);
+        postToGas({ action: 'addRecord', module: targetMod, record: rec });
+      }
+
+      saveLocalState();
+      closeModal();
+      showToast('Entry saved!');
+      renderApp();
+    });
+  }
+  mount();
+}
+
+// ==================== MODAL: ADMIN USER & MODULE MANAGEMENT ====================
+function openUserModal(existing) {
+  const u = existing || {
+    id: nextSeqId('USR', state.users), username: '', displayName: '', designation: '', pin: '',
+    role: 'User', active: true,
+    access: { staff: 'None', meetings: 'None', protocol: 'None', blw_calendar: 'View', nitya: 'None' },
+    customAccess: {}
+  };
+
+  openModal(existing ? 'Edit User' : 'Add New User', 'Per-module None / View / Edit permissions', `
+    <div class="flex flex-wrap gap-1.5">
+      <button type="button" id="presetProto" class="px-2.5 py-1 rounded-lg bg-violet-50 text-violet-700 text-[11px] font-bold">Preset: Protocol Officer</button>
+      <button type="button" id="presetFamily" class="px-2.5 py-1 rounded-lg bg-pink-50 text-pink-700 text-[11px] font-bold">Preset: Family (Nitya + Holidays)</button>
+    </div>
+    <form id="userForm" class="space-y-3">
+      <div class="grid grid-cols-2 gap-2">
+        <input name="username" value="${esc(u.username)}" required placeholder="Username *" class="px-3 py-2 rounded-xl border border-slate-300 text-xs" />
+        <input name="pin" value="${esc(u.pin)}" required maxlength="6" placeholder="4-Digit PIN *" class="px-3 py-2 rounded-xl border border-slate-300 text-xs" />
+      </div>
+      <input name="displayName" value="${esc(u.displayName)}" required placeholder="Display Name *" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs" />
+      <input name="designation" value="${esc(u.designation)}" placeholder="Designation / Relation" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs" />
+      <div class="grid grid-cols-2 gap-2">
+        <select name="role" class="px-3 py-2 rounded-xl border border-slate-300 text-xs">
+          <option value="User" ${u.role !== 'Admin' ? 'selected' : ''}>Standard User</option>
+          <option value="Admin" ${u.role === 'Admin' ? 'selected' : ''}>Admin (Full Access)</option>
+        </select>
+        <select name="active" class="px-3 py-2 rounded-xl border border-slate-300 text-xs">
+          <option value="Yes" ${u.active ? 'selected' : ''}>Active</option>
+          <option value="No" ${!u.active ? 'selected' : ''}>Inactive</option>
+        </select>
+      </div>
+      <div class="space-y-1.5 pt-1">
+        <div class="text-[10px] font-bold uppercase text-slate-400">Module Access</div>
+        ${state.modules.map(m => {
+          const val = getAccess(u, m.key);
+          return `
+            <div class="flex items-center justify-between bg-slate-50 px-3 py-1.5 rounded-xl">
+              <span class="text-xs font-semibold text-slate-700">${esc(m.label)}</span>
+              <select name="acc_${esc(m.key)}" class="px-2 py-1 rounded-lg border border-slate-300 bg-white text-xs font-bold">
+                <option value="None" ${val === 'None' ? 'selected' : ''}>None</option>
+                <option value="View" ${val === 'View' ? 'selected' : ''}>View</option>
+                <option value="Edit" ${val === 'Edit' ? 'selected' : ''}>Edit</option>
+              </select>
+            </div>
+          `;
+        }).join('')}
+      </div>
+      <button type="submit" class="w-full py-3 rounded-xl bg-indigo-600 text-white text-xs font-bold">Save User</button>
+    </form>
+  `);
+
+  const form = document.getElementById('userForm');
+  document.getElementById('presetProto')?.addEventListener('click', () => {
+    form.querySelector('[name="acc_staff"]').value = 'None';
+    form.querySelector('[name="acc_meetings"]').value = 'View';
+    form.querySelector('[name="acc_protocol"]').value = 'Edit';
+    form.querySelector('[name="acc_blw_calendar"]').value = 'View';
+    form.querySelector('[name="acc_nitya"]').value = 'None';
+    showToast('Applied Protocol Officer preset');
+  });
+  document.getElementById('presetFamily')?.addEventListener('click', () => {
+    form.querySelector('[name="acc_staff"]').value = 'None';
+    form.querySelector('[name="acc_meetings"]').value = 'None';
+    form.querySelector('[name="acc_protocol"]').value = 'None';
+    form.querySelector('[name="acc_blw_calendar"]').value = 'View';
+    form.querySelector('[name="acc_nitya"]').value = 'Edit';
+    showToast('Applied Family preset (Nitya + BLW Holidays)');
+  });
+
+  form.addEventListener('submit', e => {
+    e.preventDefault();
+    const fd = new FormData(form);
+    const access = {};
+    const customAccess = {};
+    state.modules.forEach(m => {
+      const v = fd.get('acc_' + m.key) || 'None';
+      if (CORE_MODULES.some(c => c.key === m.key)) access[m.key] = v;
+      else customAccess[m.key] = v;
+    });
+    const updated = {
+      id: u.id, username: fd.get('username').trim(), displayName: fd.get('displayName').trim(),
+      designation: fd.get('designation').trim(), pin: fd.get('pin').trim(),
+      role: fd.get('role'), active: fd.get('active') === 'Yes', access, customAccess
+    };
+    const idx = state.users.findIndex(x => x.id === u.id);
+    if (idx >= 0) state.users[idx] = updated; else state.users.push(updated);
+    if (currentUser && currentUser.id === updated.id) currentUser = updated;
+    saveLocalState();
+    postToGas({ action: 'upsertUser', user: updated });
+    closeModal();
+    showToast('User saved');
+    renderApp();
+  });
+}
+
+function openModuleModal() {
+  openModal('Add Future Custom Tab', 'Automatically creates a tab in Google Sheets via GAS', `
+    <form id="modForm" class="space-y-3">
+      <input name="label" required placeholder="Tab Display Label (e.g. Parliament Qs, Vehicle Roster) *" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs" />
+      <input name="sheetName" required placeholder="Google Sheet Tab Name *" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs" />
+      <input name="desc" placeholder="Short description" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs" />
+      <button type="submit" class="w-full py-3 rounded-xl bg-indigo-600 text-white text-xs font-bold">Create Tab</button>
+    </form>
+  `);
+  document.getElementById('modForm').addEventListener('submit', e => {
+    e.preventDefault();
+    const fd = new FormData(e.target);
+    const label = fd.get('label').trim();
+    const key = label.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '') || ('tab_' + Date.now());
+    const mod = { key, label, sheetName: fd.get('sheetName').trim(), icon: 'folder', active: true, color: 'slate', desc: fd.get('desc').trim() };
+    state.modules.push(mod);
+    state.customData[key] = [];
+    saveLocalState();
+    postToGas({ action: 'saveModule', module: mod });
+    closeModal();
+    showToast(`Added custom tab "${label}"`);
+    renderApp();
+  });
+}
+
+// ==================== SHARED BINDERS & CLIPBOARD ====================
+function bindEventCardClicks(root) {
+  root.querySelectorAll('[data-open-event]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const [modKey, id] = btn.getAttribute('data-open-event').split('::');
+      openEventDetailModal(modKey, id);
+    });
+  });
+}
+
+function bindTodoToggles(root) {
+  root.querySelectorAll('[data-toggle-todo]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const [kind, id] = btn.getAttribute('data-toggle-todo').split('::');
+      if (kind === 'homework') {
+        const hw = state.nitya.find(n => n.id === id);
+        if (hw && canEdit('nitya')) {
+          hw.status = hw.status === 'Done' ? 'Pending' : 'Done';
+          saveLocalState();
+          postToGas({ action: 'updateNityaStatus', id: hw.id, status: hw.status });
+          showToast(hw.status === 'Done' ? 'Homework marked Done!' : 'Moved back to Pending');
+          renderApp();
+        }
+      } else {
+        const task = state.checklists.find(t => t.id === id);
+        if (task && canEdit(task.parentModule)) {
+          task.status = task.status === 'Done' ? 'Pending' : 'Done';
+          saveLocalState();
+          postToGas({ action: 'upsertChecklist', task });
+          showToast(task.status === 'Done' ? 'Checklist item completed!' : 'Marked Pending');
+          renderApp();
+        }
+      }
+    });
+  });
+}
+
+function copyText(text, successMsg) {
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(text).then(() => showToast(successMsg)).catch(() => fallbackCopy(text, successMsg));
+  } else {
+    fallbackCopy(text, successMsg);
+  }
+}
+function fallbackCopy(text, successMsg) {
+  const ta = document.createElement('textarea');
+  ta.value = text; document.body.appendChild(ta); ta.select();
+  try { document.execCommand('copy'); showToast(successMsg); } catch (e) {}
+  document.body.removeChild(ta);
+}
+
+// ==================== SERVER-FILTERED GAS CODE.GS GENERATOR ====================
+function getGasScriptCode() {
+  return `// BLW Calendar & Readiness Hub — Google Apps Script (Server-Filtered Sync)
+// Deploy as Web App: Execute as "Me", Who has access: "Anyone"
+const SHEET_ID = '1emCacLuFymUSfjpmC4-b7k4Vj-PxmD2huW3qHbwfo8A';
+
+function doGet(e) {
+  const ss = SpreadsheetApp.openById(SHEET_ID);
+  const uname = String((e && e.parameter && e.parameter.username) || '').trim().toLowerCase();
+  const pin = String((e && e.parameter && e.parameter.pin) || '').trim();
+  const users = readUsers_(ss);
+  const me = users.find(u => u.active && u.username.toLowerCase() === uname && String(u.pin) === pin);
+  if (!me) return jsonOut_({ error: 'Unauthorized' });
+
+  const isAdmin = me.role === 'Admin';
+  const can = k => isAdmin || ['View','Edit'].indexOf((me.access && me.access[k]) || (me.customAccess && me.customAccess[k]) || 'None') >= 0;
+  const modules = readModules_(ss);
+  const allChecklists = readSheetObjects_(ss, 'Action Checklists').map(r => ({
+    id: r['Task ID'], parentModule: r['Parent Module'], parentId: r['Parent ID'],
+    parentTitle: r['Parent Title'], taskText: r['Task Text'], assignedTo: r['Assigned To'],
+    dueDate: fmtIso_(r['Due Date']), status: r['Status'] || 'Pending', notes: r['Notes'] || ''
+  }));
+
+  const payload = {
+    users: isAdmin ? users : [me],
+    modules: modules,
+    staff: can('staff') ? readStaff_(ss) : [],
+    meetings: can('meetings') ? readMeetings_(ss) : [],
+    protocol: can('protocol') ? readProtocol_(ss) : [],
+    blwHolidays: can('blw_calendar') ? readBlwHolidays_(ss) : [],
+    nitya: can('nitya') ? readNitya_(ss) : [],
+    checklists: allChecklists.filter(t => can(t.parentModule)),
+    customData: {}
+  };
+
+  modules.forEach(m => {
+    if (['staff','meetings','protocol','blw_calendar','nitya'].indexOf(m.key) === -1 && can(m.key)) {
+      payload.customData[m.key] = readSheetObjects_(ss, m.sheetName).map(r => ({
+        id: r['ID'] || '', title: r['Title'] || '', date: fmtIso_(r['Date']), notes: r['Notes'] || ''
+      }));
+    }
+  });
+  return jsonOut_(payload);
+}
+
+function doPost(e) {
+  const ss = SpreadsheetApp.openById(SHEET_ID);
+  const body = JSON.parse(e.postData.contents || '{}');
+  const users = readUsers_(ss);
+  const auth = body.auth || {};
+  const me = users.find(u => u.active && u.username.toLowerCase() === String(auth.username || '').toLowerCase() && String(u.pin) === String(auth.pin || ''));
+  if (!me) return jsonOut_({ error: 'Unauthorized' });
+
+  if (body.action === 'upsertChecklist') {
+    const sh = ss.getSheetByName('Action Checklists');
+    const t = body.task;
+    upsertById_(sh, 1, t.id, [t.id, t.parentModule, t.parentId, t.parentTitle, t.taskText, t.assignedTo, t.dueDate, t.status, t.notes]);
+  } else if (body.action === 'updateNityaStatus') {
+    const sh = ss.getSheetByName('Nitya');
+    const vals = sh.getDataRange().getValues();
+    for (let i = 1; i < vals.length; i++) {
+      if (String(vals[i][0]) === String(body.id)) { sh.getRange(i + 1, 8).setValue(body.status); break; }
+    }
+  } else if (body.action === 'upsertUser' && me.role === 'Admin') {
+    const sh = ss.getSheetByName('App Users');
+    const u = body.user;
+    upsertById_(sh, 1, u.id, [u.id, u.username, u.displayName, u.designation, "'" + u.pin, u.role, u.active ? 'Yes' : 'No', u.access.staff || 'None', u.access.meetings || 'None', u.access.protocol || 'None', JSON.stringify(u.customAccess || {}), u.access.blw_calendar || 'None', u.access.nitya || 'None']);
+  } else if (body.action === 'saveModule' && me.role === 'Admin') {
+    const sh = ss.getSheetByName('App Modules');
+    const m = body.module;
+    upsertById_(sh, 1, m.key, [m.key, m.label, m.sheetName, m.icon || 'folder', m.active ? 'Yes' : 'No', m.desc || '']);
+    if (!ss.getSheetByName(m.sheetName)) {
+      const ns = ss.insertSheet(m.sheetName);
+      ns.appendRow(['ID', 'Title', 'Date', 'Notes']);
+      ns.setFrozenRows(1);
+    }
+  } else if (body.action === 'addRecord') {
+    appendModuleRecord_(ss, body.module, body.record);
+  }
+  return jsonOut_({ ok: true });
+}
+
+function appendModuleRecord_(ss, mod, r) {
+  if (mod === 'staff') ss.getSheetByName('Staff Leave & Duty').appendRow([r.id, r.staffName, r.designation, r.category, r.subtype, r.dateFrom, r.dateTo, r.durationDays, r.gmInformed, r.status, r.substitute, r.receivedAt, r.source, r.remarks]);
+  else if (mod === 'meetings') ss.getSheetByName('Meetings & Events').appendRow([r.id, r.type, r.title, r.date, r.startTime, '', r.venue, r.organizer, '', '', '', r.status, r.source, r.remarks]);
+  else if (mod === 'protocol') ss.getSheetByName('Protocol Requests').appendRow([r.id, r.category, r.eventDate, r.startTime, '', r.location, r.visitors, r.totalPersons, '', '', '', '', '', r.linkedRoom, r.status, '', '', r.source, r.remarks]);
+  else if (mod === 'nitya') ss.getSheetByName('Nitya').appendRow([r.id, r.entryType, r.title, r.subject, r.date, r.time, r.priority, r.status, r.location, r.source, r.notes]);
+}
+
+function upsertById_(sh, idCol, idVal, rowArr) {
+  const vals = sh.getDataRange().getValues();
+  for (let i = 1; i < vals.length; i++) {
+    if (String(vals[i][idCol - 1]) === String(idVal)) { sh.getRange(i + 1, 1, 1, rowArr.length).setValues([rowArr]); return; }
+  }
+  sh.appendRow(rowArr);
+}
+
+function readSheetObjects_(ss, name) {
+  const sh = ss.getSheetByName(name);
+  if (!sh || sh.getLastRow() < 2) return [];
+  const vals = sh.getDataRange().getValues();
+  const hdr = vals[0];
+  return vals.slice(1).map(row => { const o = {}; hdr.forEach((h, i) => o[h] = row[i]); return o; });
+}
+
+function readUsers_(ss) {
+  return readSheetObjects_(ss, 'App Users').map(r => ({
+    id: r['User ID'], username: String(r['Username'] || ''), displayName: r['Display Name'], designation: r['Designation'],
+    pin: String(r['PIN'] || ''), role: r['Role'] || 'User', active: String(r['Active']) === 'Yes',
+    access: { staff: r['Staff Leave Access'] || 'None', meetings: r['Meetings Access'] || 'None', protocol: r['Protocol Access'] || 'None', blw_calendar: r['BLW Calendar Access'] || 'None', nitya: r['Nitya Access'] || 'None' },
+    customAccess: JSON.parse(r['Custom Tabs Access'] || '{}')
+  }));
+}
+
+function readModules_(ss) {
+  return readSheetObjects_(ss, 'App Modules').map(r => ({
+    key: r['Module Key'], label: r['Display Label'], sheetName: r['Sheet Tab Name'],
+    icon: r['Icon'] || 'folder', active: String(r['Active']) === 'Yes', desc: r['Description'] || ''
+  }));
+}
+
+function readStaff_(ss) {
+  return readSheetObjects_(ss, 'Staff Leave & Duty').map(r => ({
+    id: r['Staff Log ID'], staffName: r['Staff Name'], designation: r['Designation'], category: r['Category'],
+    subtype: r['Leave / Duty Subtype'], dateFrom: fmtIso_(r['Date From']), dateTo: fmtIso_(r['Date To']),
+    durationDays: Number(r['Duration (Days)'] || 1), gmInformed: r['GM Informed'], status: r['Status'],
+    substitute: r['Substitute / Look-After'], receivedAt: r['Request Received At'], source: r['Source / Channel'], remarks: r['Remarks']
+  }));
+}
+
+function readMeetings_(ss) {
+  return readSheetObjects_(ss, 'Meetings & Events').map(r => ({
+    id: r['Event ID'], type: r['Type'], title: r['Title'], date: fmtIso_(r['Date']), startTime: r['Start Time'],
+    venue: r['Venue / Room'], organizer: r['Organizer / Host'], status: r['Status'], source: r['Source / Channel'], remarks: r['Remarks / Agenda / Dress Code']
+  }));
+}
+
+function readProtocol_(ss) {
+  return readSheetObjects_(ss, 'Protocol Requests').map(r => ({
+    id: r['Protocol ID'], category: r['Category'], eventDate: fmtIso_(r['Event Date']), startTime: r['Start Time'],
+    location: r['Location / Venue / Temple'], visitors: r['Visitor / Devotee Names'], totalPersons: Number(r['Total Persons'] || 1),
+    linkedRoom: r['Linked Room / OGH Ref'], status: r['Status'], source: r['Source / Channel'], remarks: r['Remarks / Itinerary Details']
+  }));
+}
+
+function readBlwHolidays_(ss) {
+  return readSheetObjects_(ss, 'BLW Calendar').map(r => ({
+    id: r['Holiday ID'], date: fmtIso_(r['Date']), day: r['Day'], name: r['Holiday Name'], type: r['Type'],
+    office: String(r['Office Staff']) === 'Yes', workshop: String(r['Workshop Staff']) === 'Yes', line: String(r['Line Staff']) === 'Yes',
+    year: String(r['Year'] || '2027'), notes: r['Notes'] || ''
+  }));
+}
+
+function readNitya_(ss) {
+  return readSheetObjects_(ss, 'Nitya').map(r => ({
+    id: r['Nitya ID'], entryType: r['Entry Type'], title: r['Title'], subject: r['Subject / Category'],
+    date: fmtIso_(r['Date / Due Date']), time: r['Time'], priority: r['Priority'], status: r['Status'] || 'Pending',
+    location: r['Location / School'], source: r['Source / Channel'], notes: r['Notes'] || ''
+  }));
+}
+
+function fmtIso_(v) {
+  if (!v) return '';
+  if (Object.prototype.toString.call(v) === '[object Date]') return Utilities.formatDate(v, Session.getScriptTimeZone(), 'yyyy-MM-dd');
+  return String(v).slice(0, 10);
+}
+
+function jsonOut_(obj) {
+  return ContentService.createTextOutput(JSON.stringify(obj)).setMimeType(ContentService.MimeType.JSON);
+}`;
+}
+
+// ==================== MASTER RENDER ====================
+function renderApp() {
+  if (!currentUser) return;
+  renderHeader();
+  renderBottomNav();
+  const root = document.getElementById('mainContent');
+
+  if (activeView === 'calendar') renderCalendarView(root);
+  else if (activeView === 'staff') renderStaffView(root);
+  else if (activeView === 'meetings') renderMeetingsView(root);
+  else if (activeView === 'protocol') renderProtocolView(root);
+  else if (activeView === 'blw_calendar') renderBlwCalendarView(root);
+  else if (activeView === 'nitya') renderNityaView(root);
+  else if (activeView === 'more') renderMoreModulesView(root);
+  else if (activeView === 'admin' && currentUser.role === 'Admin') renderAdminView(root);
+  else {
+    const customMod = state.modules.find(m => m.key === activeView);
+    if (customMod) renderCustomModuleView(root, customMod);
+    else renderCalendarView(root);
+  }
+  lucide.createIcons();
+}
+
+// ==================== BOOTSTRAP ====================
+document.addEventListener('DOMContentLoaded', () => {
+  loadLocalState();
+  renderQuickUserChips();
+  document.getElementById('loginForm').addEventListener('submit', handleLogin);
+  document.getElementById('btnSignOut').addEventListener('click', signOut);
+  document.getElementById('btnSyncNow').addEventListener('click', () => syncFromGas(true));
+  document.getElementById('btnQuickAdd').addEventListener('click', () => openAddRecordModal(activeView));
+  document.getElementById('btnCloseModal').addEventListener('click', closeModal);
+  document.getElementById('modalOverlay').addEventListener('click', e => { if (e.target.id === 'modalOverlay') closeModal(); });
+  lucide.createIcons();
+});
+</script>
+</body>
+</html>
