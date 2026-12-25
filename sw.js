@@ -1,5 +1,5 @@
-const CACHE_NAME = 'blw-hub-pwa-v5';
-const APP_SHELL = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png'];
+const CACHE_NAME = 'blw-hub-pwa-v11';
+const APP_SHELL = ['./', './manifest.webmanifest', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', event => {
   event.waitUntil(caches.open(CACHE_NAME).then(cache => cache.addAll(APP_SHELL)));
@@ -20,26 +20,25 @@ self.addEventListener('notificationclick', event => {
       for (const client of clientList) {
         if ('focus' in client) return client.focus();
       }
-      if (self.clients.openWindow) return self.clients.openWindow('./index.html');
+      if (self.clients.openWindow) return self.clients.openWindow('./');
     })
   );
 });
 
 self.addEventListener('fetch', event => {
+  if (event.request.method !== 'GET') return;
   const url = event.request.url;
-  // Network-first for Google Apps Script live API calls
   if (url.includes('script.google.com') || url.includes('script.googleusercontent.com')) {
     event.respondWith(fetch(event.request).catch(() => caches.match(event.request)));
     return;
   }
-  // Cache-first with network fallback for app shell
   event.respondWith(
     caches.match(event.request).then(cached => cached || fetch(event.request).then(res => {
-      if (event.request.method === 'GET' && res.status === 200) {
+      if (res.status === 200) {
         const clone = res.clone();
         caches.open(CACHE_NAME).then(c => c.put(event.request, clone));
       }
       return res;
-    }).catch(() => caches.match('./index.html')))
+    }).catch(() => caches.match('./')))
   );
 });

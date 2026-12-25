@@ -255,7 +255,9 @@ const DEFAULT_ACCENTS = {
   nitya: 'pink',
   blw_calendar: 'emerald',
   my_meetings: 'teal',
-  nitya_holidays: 'orange'
+  nitya_holidays: 'orange',
+  eq: 'orange',
+  trains: 'sky'
 };
 
 let prefs = {
@@ -275,9 +277,13 @@ const CORE_MODULES = [
 ];
 
 const STARTER_CUSTOM_MODULES = [
+  { key: 'eq', label: 'EQ Requests', sheetName: 'EQ Requests', icon: 'ticket', active: true, color: 'orange', desc: 'Railway Emergency Quota (EQ) requests with PNR, train, authority & 1-tap WhatsApp copy' },
+  { key: 'trains', label: 'Trains DB', sheetName: 'Trains Database', icon: 'train-front', active: true, color: 'sky', desc: 'Reference database of trains, timings, BSB/BNRS halts & platform numbers' },
   { key: 'my_meetings', label: 'My Meetings', sheetName: 'My Meetings', icon: 'briefcase', active: true, color: 'teal', desc: "Secy to GM / personal official meetings and invitations separate from GM's schedule" },
   { key: 'nitya_holidays', label: 'Nitya School Holidays', sheetName: 'Nitya School Holidays', icon: 'sun', active: true, color: 'orange', desc: "Dedicated calendar layer for Nitya's school holidays and vacations" }
 ];
+
+const SPECIAL_MODULE_KEYS = ['staff', 'meetings', 'protocol', 'blw_calendar', 'nitya', 'eq', 'trains'];
 
 const CHECKLIST_PRESETS = {
   meetings: [
@@ -287,6 +293,9 @@ const CHECKLIST_PRESETS = {
   protocol: [
     { label: '+ VIP Protocol Kit', items: ['Prepare & share detailed itinerary', 'Confirm vehicle requirement & driver allocation', 'Verify & lock linked OGH/ORH room', 'Arrange darshan pass & escort officer'] },
     { label: '+ Station Receive/See-off', items: ['Confirm train/flight arrival & coach position', 'Assign receiving officer & vehicle at station'] }
+  ],
+  eq: [
+    { label: '+ EQ Follow-Up Kit', items: ['Send EQ requisition to Station Director / EQ Cell', 'Confirm chart preparation & berth allotment', 'Share confirmed berth & coach details with passenger'] }
   ],
   nitya: [
     { label: '+ School Event Kit', items: ['Arrange dress / costume / uniform', 'Prepare props or required materials', 'Confirm school reporting time & drop-off'] }
@@ -383,12 +392,7 @@ const DEFAULT_BLW_HOLIDAYS = [
   { id:'BLW-2027-RH31', date:'2027-12-24', day:'Friday', name:'Christmas Eve (क्रिसमस ईव)', type:'RH', office:true, workshop:true, line:true, year:'2027', notes:'' }
 ];
 
-const DEFAULT_ROOMS = [
-  { id: 'OGH-28', building: 'OGH', guest: 'Col. Sanjay Garg (Rtd) and Family', from: '2026-12-17', to: '2026-12-19', status: 'Booked', ref: 'Shishir Tyagi, Dy CEE/HQ' },
-  { id: 'ORH-205', building: 'ORH', guest: 'MANOJ DHAR DUBEY (CDO/NER)', from: '2026-12-28', to: '2026-12-30', status: 'BOOKED', ref: 'PRAVAS: I0000944712' },
-  { id: 'ORH-202', building: 'ORH', guest: 'VINOD KR. CHAUDHARY (XEN/NFRC)', from: '2026-12-28', to: '2026-12-31', status: 'BOOKED', ref: 'PRAVAS: I0000944978' },
-  { id: 'ORH-106', building: 'ORH', guest: 'MAHENDRA DAS (ADME/NFR)', from: '2026-12-27', to: '2026-12-29', status: 'BOOKED', ref: 'PRAVAS: I0000944452' }
-];
+const DEFAULT_ROOMS = [];
 
 const DEFAULT_MEETINGS = [
   {
@@ -441,6 +445,35 @@ const DEFAULT_SCHEDULES = [
   { id: 'SCH-2026-013', parentModule: 'meetings', parentId: 'EVT-2026-003', parentTitle: 'NARAKAS (नराकास), Varanasi Half-Yearly Review Meeting', seq: 13, startTime: '16:35', endTime: '', activity: 'Vote of thanks', speaker: 'Yatharth Pandey (Sr. Rajbhasha Officer & Member Secretary)', notes: 'धन्यवाद ज्ञापन' }
 ];
 
+
+const DEFAULT_EQ_REQUESTS = [
+  {
+    id: 'EQ-2026-001', pnr: '230-1346925', trainNo: '27421', trainName: 'Vande Bharat SL',
+    doj: '2026-12-26', travelClass: 'First AC (1A)', fromStation: 'Varanasi Jn (BSB)',
+    toStation: 'New Delhi (NDLS)', passengers: 'Mr. Ashutosh Pant (GM/BLW/BSB)',
+    totalPax: 1, mobile: '9794861000',
+    referringOfficer: 'Sagar, DGM & Secy to GM, BLW (GM Office) (9794861004)',
+    authority: 'Station Director, N. Railway, Varanasi', diaryNo: '12/31 (dt. 24.12.2026)',
+    dutyType: 'On Duty', status: 'Pending',
+    remarks: '1AC (1 Berth) — Request for Lower Berth in 2 Berth Coupe; Source: WhatsApp Export (IMG-20261224-WA0014.jpg)'
+  }
+];
+
+const DEFAULT_TRAINS = [
+  { trainNo: '27421', trainName: 'Vande Bharat Sleeper', fromStation: 'Varanasi Jn (BSB)', startTime: '20:50', toStation: 'New Delhi (NDLS)', endTime: '06:10', runsThroughBsb: 'Yes', bsbStation: 'Varanasi Jn (BSB)', bsbArr: 'Starts', bsbDep: '20:50', bsbPlatform: '', daysOfRun: '', notes: 'GM BLW scheduled departure on 26-Dec-2026 (EQ-2026-001)' },
+  { trainNo: '27422', trainName: 'Vande Bharat Sleeper', fromStation: 'New Delhi (NDLS)', startTime: '21:40', toStation: 'Varanasi Jn (BSB)', endTime: '07:10', runsThroughBsb: 'Yes', bsbStation: 'Varanasi Jn (BSB)', bsbArr: '07:10', bsbDep: 'Ends', bsbPlatform: '', daysOfRun: '', notes: 'GM BLW scheduled return arrival on 28-Dec-2026' },
+  { trainNo: '12559', trainName: 'Shiv Ganga SF Express', fromStation: 'Banaras (BNRS)', startTime: '22:15', toStation: 'New Delhi (NDLS)', endTime: '08:30', runsThroughBsb: 'Yes', bsbStation: 'Banaras (BNRS)', bsbArr: 'Starts', bsbDep: '22:15', bsbPlatform: '8', daysOfRun: 'Daily', notes: 'Major overnight SF train from Banaras to New Delhi' },
+  { trainNo: '12560', trainName: 'Shiv Ganga SF Express', fromStation: 'New Delhi (NDLS)', startTime: '20:05', toStation: 'Banaras (BNRS)', endTime: '06:10', runsThroughBsb: 'Yes', bsbStation: 'Banaras (BNRS)', bsbArr: '06:10', bsbDep: 'Ends', bsbPlatform: '', daysOfRun: 'Daily', notes: 'Return overnight SF train from New Delhi to Banaras' },
+  { trainNo: '22435', trainName: 'Vande Bharat Express', fromStation: 'Varanasi Jn (BSB)', startTime: '15:00', toStation: 'New Delhi (NDLS)', endTime: '23:00', runsThroughBsb: 'Yes', bsbStation: 'Varanasi Jn (BSB)', bsbArr: 'Starts', bsbDep: '15:00', bsbPlatform: '1', daysOfRun: 'Mon, Tue, Wed, Fri, Sat, Sun', notes: 'Afternoon Vande Bharat (does not run Thu)' },
+  { trainNo: '22436', trainName: 'Vande Bharat Express', fromStation: 'New Delhi (NDLS)', startTime: '06:00', toStation: 'Varanasi Jn (BSB)', endTime: '14:00', runsThroughBsb: 'Yes', bsbStation: 'Varanasi Jn (BSB)', bsbArr: '14:00', bsbDep: 'Ends', bsbPlatform: '1', daysOfRun: 'Mon, Tue, Wed, Fri, Sat, Sun', notes: 'Morning Vande Bharat from NDLS (does not run Thu)' },
+  { trainNo: '22415', trainName: 'Vande Bharat Express', fromStation: 'Varanasi Jn (BSB)', startTime: '06:00', toStation: 'New Delhi (NDLS)', endTime: '14:05', runsThroughBsb: 'Yes', bsbStation: 'Varanasi Jn (BSB)', bsbArr: 'Starts', bsbDep: '06:00', bsbPlatform: '1', daysOfRun: 'Mon, Wed, Thu, Fri, Sat, Sun', notes: 'Morning Vande Bharat from BSB (does not run Tue)' },
+  { trainNo: '22416', trainName: 'Vande Bharat Express', fromStation: 'New Delhi (NDLS)', startTime: '15:00', toStation: 'Varanasi Jn (BSB)', endTime: '23:05', runsThroughBsb: 'Yes', bsbStation: 'Varanasi Jn (BSB)', bsbArr: '23:05', bsbDep: 'Ends', bsbPlatform: '1', daysOfRun: 'Mon, Wed, Thu, Fri, Sat, Sun', notes: 'Afternoon Vande Bharat from NDLS (does not run Tue)' },
+  { trainNo: '15127', trainName: 'Kashi Vishwanath Express', fromStation: 'Banaras (BNRS)', startTime: '13:30', toStation: 'New Delhi (NDLS)', endTime: '05:45', runsThroughBsb: 'Yes', bsbStation: 'Banaras (BNRS)', bsbArr: 'Starts', bsbDep: '13:30', bsbPlatform: '6', daysOfRun: 'Daily', notes: 'Via Lucknow / Bareilly' },
+  { trainNo: '15128', trainName: 'Kashi Vishwanath Express', fromStation: 'New Delhi (NDLS)', startTime: '11:35', toStation: 'Banaras (BNRS)', endTime: '04:40', runsThroughBsb: 'Yes', bsbStation: 'Banaras (BNRS)', bsbArr: '04:40', bsbDep: 'Ends', bsbPlatform: '7', daysOfRun: 'Daily', notes: 'Return Kashi Vishwanath Express' },
+  { trainNo: '12581', trainName: 'Banaras - New Delhi SF Express', fromStation: 'Banaras (BNRS)', startTime: '23:10', toStation: 'New Delhi (NDLS)', endTime: '09:45', runsThroughBsb: 'Yes', bsbStation: 'Banaras (BNRS)', bsbArr: 'Starts', bsbDep: '23:10', bsbPlatform: '8', daysOfRun: 'Mon, Thu, Fri, Sat, Sun', notes: 'Late night SF Express to NDLS' },
+  { trainNo: '12582', trainName: 'New Delhi - Banaras SF Express', fromStation: 'New Delhi (NDLS)', startTime: '22:50', toStation: 'Banaras (BNRS)', endTime: '10:00', runsThroughBsb: 'Yes', bsbStation: 'Banaras (BNRS)', bsbArr: '10:00', bsbDep: 'Ends', bsbPlatform: '8', daysOfRun: 'Sun, Wed, Thu, Fri, Sat', notes: 'Return overnight SF Express to Banaras' }
+];
+
 // ==================== APPLICATION STATE ====================
 let state = {
   users: structuredClone(DEFAULT_USERS),
@@ -448,6 +481,8 @@ let state = {
   staff: structuredClone(DEFAULT_STAFF),
   meetings: structuredClone(DEFAULT_MEETINGS),
   protocol: [],
+  eqRequests: structuredClone(DEFAULT_EQ_REQUESTS),
+  trains: structuredClone(DEFAULT_TRAINS),
   blwHolidays: structuredClone(DEFAULT_BLW_HOLIDAYS),
   nitya: [],
   checklists: [],
@@ -475,6 +510,12 @@ let ui = {
   blwSearch: '',
   nityaSub: 'homework', // 'homework' | 'events'
   nityaShowDone: false,
+  eqFilter: 'all', // 'all' | 'Pending' | 'Confirmed' | 'Regret'
+  eqSearch: '',
+  trainFilter: 'all', // 'all' | 'bsb_only' | 'bsb' | 'bnrs'
+  trainSearch: '',
+  focusedTrainNo: null,
+  trainReturnView: null,
   adminSub: 'users' // 'users' | 'modules' | 'gas'
 };
 
@@ -491,13 +532,21 @@ function loadLocalState() {
           staff: Array.isArray(parsed.staff) ? parsed.staff : structuredClone(DEFAULT_STAFF),
           meetings: Array.isArray(parsed.meetings) && parsed.meetings.length ? parsed.meetings : structuredClone(DEFAULT_MEETINGS),
           protocol: Array.isArray(parsed.protocol) ? parsed.protocol : [],
+          eqRequests: Array.isArray(parsed.eqRequests) ? parsed.eqRequests : structuredClone(DEFAULT_EQ_REQUESTS),
+          trains: Array.isArray(parsed.trains) && parsed.trains.length ? parsed.trains : structuredClone(DEFAULT_TRAINS),
           blwHolidays: parsed.blwHolidays?.length ? parsed.blwHolidays : structuredClone(DEFAULT_BLW_HOLIDAYS),
           nitya: Array.isArray(parsed.nitya) ? parsed.nitya : [],
           checklists: Array.isArray(parsed.checklists) ? parsed.checklists : [],
           schedules: Array.isArray(parsed.schedules) ? parsed.schedules : structuredClone(DEFAULT_SCHEDULES),
-          rooms: parsed.rooms?.length ? parsed.rooms : structuredClone(DEFAULT_ROOMS),
+          rooms: Array.isArray(parsed.rooms) ? parsed.rooms.filter(r => r && (r.source || (Array.isArray(r.protocolIds) && r.protocolIds.length))) : [],
           customData: parsed.customData || {}
         };
+        // Ensure newly added eq & trains modules exist even on cached local state
+        STARTER_CUSTOM_MODULES.forEach(sm => {
+          if ((sm.key === 'eq' || sm.key === 'trains') && !state.modules.some(m => m.key === sm.key)) {
+            state.modules.push(structuredClone(sm));
+          }
+        });
       }
     }
   } catch (e) {}
@@ -600,6 +649,23 @@ function getTodayTimedEventsForAlerts() {
         startTime: fmtTime(p.startTime), endTime: fmtTime(p.endTime),
         venue: p.visitors || '', status: p.status || ''
       });
+    });
+  }
+  if (canView('eq')) {
+    (state.eqRequests || []).forEach(q => {
+      const sch = computeEqSchedule(q);
+      if (!sch || sch.isClosed) return;
+      if (today >= sch.idealSendDate && today < q.doj) {
+        list.push({
+          module: 'eq', id: q.id,
+          title: `Send EQ (${q.trainNo || 'Train'}) • ${q.passengers || q.pnr}`,
+          date: today,
+          startTime: sch.idealSendTime,
+          endTime: sch.cutoffTime,
+          venue: `Cutoff ${fmtDateShort(sch.cutoffDate)} ${sch.cutoffTime} • Chart ${fmtDateShort(sch.chartDate)} ~${sch.chartTime}`,
+          status: q.status || 'Pending'
+        });
+      }
     });
   }
   if (canView('nitya')) {
@@ -1282,6 +1348,164 @@ function esc(str) {
   return String(str ?? '').replace(/[&<>"']/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
 }
 
+function findTrainByNo(num) {
+  const clean = String(num || '').trim();
+  if (!clean) return null;
+  return (state.trains || []).find(t => String(t.trainNo || '').trim() === clean) || null;
+}
+
+function linkTrainsHtml(str) {
+  const escaped = esc(str);
+  if (!escaped || !(state.trains && state.trains.length)) return escaped;
+  return escaped.replace(/\b(\d{5})\b/g, (match, num) => {
+    const tr = findTrainByNo(num);
+    if (!tr) return match;
+    return `<span role="button" tabindex="0" data-open-train="${num}" title="${esc(tr.trainName)} • Tap for Trains DB" class="inline-flex items-center gap-0.5 px-1.5 py-0.5 mx-0.5 rounded-md bg-sky-100 hover:bg-sky-200 text-sky-800 border border-sky-300 text-[11px] font-extrabold align-baseline cursor-pointer transition"><span aria-hidden="true">🚆</span><span>${num}</span></span>`;
+  });
+}
+
+function openTrainInDb(trainNo) {
+  const num = String(trainNo || '').trim();
+  if (!num) return;
+  closeModal();
+  if (activeView !== 'trains') ui.trainReturnView = activeView;
+  ui.trainSearch = '';
+  ui.trainFilter = 'all';
+  ui.focusedTrainNo = num;
+  activeView = 'trains';
+  renderApp();
+  setTimeout(() => {
+    const el = document.querySelector(`[data-train-card="${num}"]`);
+    if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }, 60);
+}
+
+function formatEqWhatsApp(eq) {
+  const dojLabel = eq.doj ? fmtDateShort(eq.doj) : '';
+  return [
+    'Request for EQ:',
+    `PNR:- ${eq.pnr || ''}`,
+    `TRN: ${eq.trainNo || ''}${eq.trainName ? '/' + eq.trainName : ''}`,
+    `DOJ:- ${dojLabel}`,
+    `Class:- ${eq.travelClass || ''}`,
+    `From:- ${eq.fromStation || ''}`,
+    `To:- ${eq.toStation || ''}`,
+    `Name:- ${eq.passengers || ''}`,
+    `Mob:- ${eq.mobile || ''}`
+  ].join('\n');
+}
+
+function getTrainMentions(trainNo) {
+  const num = String(trainNo || '').trim();
+  if (!num) return [];
+  const rx = new RegExp(`\\b${num}\\b`);
+  const hits = [];
+  (state.eqRequests || []).forEach(q => {
+    if (String(q.trainNo || '').trim() === num || rx.test(`${q.trainName || ''} ${q.remarks || ''}`)) {
+      hits.push({ mod: 'eq', id: q.id, label: `EQ • ${q.passengers || q.pnr}`, date: q.doj, status: q.status });
+    }
+  });
+  (state.meetings || []).forEach(m => {
+    if (rx.test(`${m.title || ''} ${m.venue || ''} ${m.remarks || ''}`)) {
+      hits.push({ mod: 'meetings', id: m.id, label: `Meeting • ${m.title}`, date: m.date, status: m.status });
+    }
+  });
+  (state.protocol || []).forEach(p => {
+    if (rx.test(`${p.location || ''} ${p.visitors || ''} ${p.remarks || ''}`)) {
+      hits.push({ mod: 'protocol', id: p.id, label: `Protocol • ${p.location || p.visitors}`, date: p.eventDate, status: p.status });
+    }
+  });
+  return hits;
+}
+
+function minsToHHMM(totalMins) {
+  const m = ((totalMins % 1440) + 1440) % 1440;
+  const hh = String(Math.floor(m / 60)).padStart(2, '0');
+  const mm = String(m % 60).padStart(2, '0');
+  return `${hh}:${mm}`;
+}
+
+function isEqClosedStatus(status) {
+  const s = String(status || '').toLowerCase();
+  return s.includes('confirm') || s.includes('allot') || s.includes('regret') || s.includes('cancel');
+}
+
+function getHolidayReasonForDate(iso) {
+  if (!iso) return '';
+  const parts = iso.split('-');
+  if (parts.length !== 3) return '';
+  const d = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]));
+  if (d.getDay() === 0) return 'Sunday';
+  const gh = (state.blwHolidays || []).find(h => h.date === iso && h.type === 'GH' && h.office);
+  if (gh) return `${gh.name} (GH)`;
+  return '';
+}
+
+function computeEqSchedule(eq) {
+  if (!eq || !eq.doj) return null;
+  const tr = findTrainByNo(eq.trainNo);
+  const depStr = tr ? (tr.startTime || tr.bsbDep || '') : '';
+  const depM = depStr ? parseTimeMinutes(depStr) : 9999;
+  const hasDep = depM < 1440;
+
+  // 1. Estimated 1st Charting Time (Indian Railways 2025/2026 rules)
+  let chartDate = shiftIsoDate(eq.doj, -1);
+  let chartTime = '21:00';
+  let chartRule = 'Estimated (add train timing in Trains DB for exact)';
+  if (hasDep) {
+    if (depM >= 300 && depM <= 840) {
+      // Trains departing 05:00 - 14:00 -> chart prepared previous evening (~21:00)
+      chartDate = shiftIsoDate(eq.doj, -1);
+      chartTime = '21:00';
+      chartRule = 'Prev-night chart (05:00–14:00 departure)';
+    } else {
+      // Trains departing 14:01 - 23:59 or 00:00 - 04:59 -> ~8 hours before origin departure
+      const diff = depM - 480;
+      if (diff < 0) {
+        chartDate = shiftIsoDate(eq.doj, -1);
+        chartTime = minsToHHMM(diff + 1440);
+      } else {
+        chartDate = eq.doj;
+        chartTime = minsToHHMM(diff);
+      }
+      chartRule = '8 hrs prior to origin departure';
+    }
+  }
+
+  // 2. Official Railway Board EQ Cell Cutoff (Office Order No. 47 of 2025)
+  const isEarlyTrain = !hasDep || depM <= 840; // 00:00 - 14:00 -> 12:00 prev day; 14:01 - 23:59 -> 16:00 prev day
+  const cutoffDate = shiftIsoDate(eq.doj, -1);
+  const cutoffTime = isEarlyTrain ? '12:00' : '16:00';
+  const idealSendTime = isEarlyTrain ? '10:00' : '14:00';
+
+  // 3. Working-day adjustment: if DOJ-1 falls on Sunday or BLW Gazetted Holiday, step back to previous working day
+  let idealSendDate = cutoffDate;
+  const skippedReasons = [];
+  for (let i = 0; i < 4; i++) {
+    const reason = getHolidayReasonForDate(idealSendDate);
+    if (!reason) break;
+    skippedReasons.push(reason);
+    idealSendDate = shiftIsoDate(idealSendDate, -1);
+  }
+
+  return {
+    trainFound: !!tr,
+    originStation: tr ? (tr.fromStation || tr.bsbStation || '') : (eq.fromStation || ''),
+    depTime: hasDep ? fmtTime(depStr) : '',
+    chartDate,
+    chartTime,
+    chartRule,
+    cutoffDate,
+    cutoffTime,
+    idealSendDate,
+    idealSendTime,
+    holidayAdjusted: skippedReasons.length > 0,
+    holidayReason: skippedReasons.join(' + '),
+    isClosed: isEqClosedStatus(eq.status)
+  };
+}
+
+
 function fmtDateShort(iso) {
   if (!iso) return '—';
   const parts = iso.split('-');
@@ -1443,6 +1667,8 @@ async function syncFromGas(showFeedback = true) {
     if (Array.isArray(data.staff)) state.staff = data.staff;
     if (Array.isArray(data.meetings)) state.meetings = data.meetings;
     if (Array.isArray(data.protocol)) state.protocol = data.protocol;
+    if (Array.isArray(data.eqRequests)) state.eqRequests = data.eqRequests;
+    if (Array.isArray(data.trains) && data.trains.length) state.trains = data.trains;
     if (Array.isArray(data.blwHolidays)) state.blwHolidays = data.blwHolidays;
     if (Array.isArray(data.nitya)) state.nitya = data.nitya;
     if (Array.isArray(data.checklists)) state.checklists = data.checklists;
@@ -1450,8 +1676,12 @@ async function syncFromGas(showFeedback = true) {
     if (Array.isArray(data.rooms)) state.rooms = data.rooms;
     if (data.customData && typeof data.customData === 'object') state.customData = data.customData;
     saveLocalState();
-    updateSyncBanner('Live synced from OGH ORH request', 'LIVE');
-    if (showFeedback) showToast('Synced with Google Sheet');
+    if (data.gasVersion !== 'v9') {
+      updateSyncBanner('Code.gs outdated — redeploy v9 from Admin → GAS Code.gs for EQ & Trains sync', 'UPDATE GAS');
+    } else {
+      updateSyncBanner('Live synced (2-way) with OGH ORH request', 'LIVE');
+    }
+    if (showFeedback) showToast(data.gasVersion !== 'v9' ? 'Synced — redeploy Code.gs v9 from Admin for EQ & Trains sync' : 'Synced with Google Sheet');
     checkAndFireReminders();
     renderApp();
     return true;
@@ -1464,20 +1694,50 @@ async function syncFromGas(showFeedback = true) {
 
 async function postToGas(payload) {
   const url = getGasUrl();
-  if (!url) return false;
+  if (!url) return { ok: false, error: 'No GAS URL configured' };
+  const bodyStr = JSON.stringify({
+    ...payload,
+    auth: currentUser ? { username: currentUser.username, pin: currentUser.pin } : null
+  });
+  updateSyncBanner('Saving to Google Sheet...', 'SAVING');
   try {
-    await fetch(url, {
+    // Simple CORS POST (text/plain avoids preflight; GAS 302 redirect returns JSON with Access-Control-Allow-Origin: *)
+    const res = await fetch(url, {
       method: 'POST',
-      mode: 'no-cors',
+      redirect: 'follow',
       headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-      body: JSON.stringify({
-        ...payload,
-        auth: currentUser ? { username: currentUser.username, pin: currentUser.pin } : null
-      })
+      body: bodyStr
     });
-    return true;
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    const data = await res.json();
+    if (data && data.ok) {
+      if (data.gasVersion && data.gasVersion !== 'v8') {
+        updateSyncBanner('Code.gs outdated — redeploy from Admin → GAS Code.gs', 'UPDATE GAS');
+      } else {
+        updateSyncBanner('Saved to OGH ORH request', 'LIVE');
+      }
+      return data;
+    }
+    const errMsg = (data && data.error) ? data.error : 'Write rejected by Code.gs';
+    updateSyncBanner('Sheet write failed: ' + errMsg, 'SYNC ERR');
+    showToast('Sheet NOT updated: ' + errMsg);
+    return { ok: false, error: errMsg };
   } catch (e) {
-    return false;
+    // Fallback for strict local file:// origins where reading CORS response is blocked
+    try {
+      await fetch(url, {
+        method: 'POST',
+        mode: 'no-cors',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: bodyStr
+      });
+      updateSyncBanner('Sent to Sheet (open via HTTPS/GitHub Pages for verified sync)', 'SENT');
+      return { ok: true, unverified: true };
+    } catch (e2) {
+      updateSyncBanner('Offline — saved locally only', 'OFFLINE');
+      showToast('Offline — saved on device only');
+      return { ok: false, error: String(e2) };
+    }
   }
 }
 
@@ -1576,6 +1836,7 @@ async function handleLogin(e) {
       if (Array.isArray(data.blwHolidays)) state.blwHolidays = data.blwHolidays;
       if (Array.isArray(data.nitya)) state.nitya = data.nitya;
       if (Array.isArray(data.checklists)) state.checklists = data.checklists;
+      if (Array.isArray(data.schedules)) state.schedules = data.schedules;
       if (Array.isArray(data.rooms)) state.rooms = data.rooms;
       if (data.customData && typeof data.customData === 'object') state.customData = data.customData;
       saveLocalState();
@@ -1683,6 +1944,11 @@ function renderBottomNav() {
 }
 
 // ==================== CALENDAR DATA AGGREGATOR ====================
+function isModulePersistent(modKey) {
+  const m = state.modules.find(x => x.key === modKey);
+  return !!(m && m.persistent);
+}
+
 function getEventsForDate(iso) {
   const items = [];
   if (canView('blw_calendar')) {
@@ -1705,16 +1971,74 @@ function getEventsForDate(iso) {
       items.push({ module: 'protocol', type: p.category || 'Protocol', id: p.id, date: p.eventDate, time: p.startTime, title: p.location || p.category, subtitle: `${p.visitors || 'VIP'} (${p.totalPersons || 1} pax)`, raw: p });
     });
   }
-  if (canView('nitya')) {
-    state.nitya.filter(n => n.date === iso).forEach(n => {
-      items.push({ module: 'nitya', type: n.entryType, id: n.id, date: n.date, time: n.time, title: n.title, subtitle: `${n.entryType}${n.subject ? ' • ' + n.subject : ''}`, raw: n });
+  if (canView('eq')) {
+    (state.eqRequests || []).forEach(q => {
+      if (!q.doj) return;
+      const sch = computeEqSchedule(q);
+      const isJourneyDay = q.doj === iso;
+      const inPersistWindow = sch && !sch.isClosed && iso >= sch.idealSendDate && iso < q.doj;
+      if (!isJourneyDay && !inPersistWindow) return;
+
+      const trInfo = [q.trainNo, q.trainName].filter(Boolean).join(' ');
+      const route = [q.fromStation, q.toStation].filter(Boolean).join(' → ');
+      let badgeType = `EQ • ${q.status || 'Pending'}`;
+      let timeStr = '';
+      let extraSub = '';
+
+      if (inPersistWindow) {
+        const isSendDay = iso === sch.idealSendDate;
+        badgeType = isSendDay
+          ? `Send EQ by ${sch.cutoffTime}`
+          : (String(q.status || '').toLowerCase().includes('sent') ? 'EQ Follow-Up' : 'EQ Pending');
+        timeStr = sch.idealSendTime;
+        extraSub = `DOJ ${fmtDateShort(q.doj)} • Chart ${fmtDateShort(sch.chartDate)} ~${sch.chartTime}${sch.holidayAdjusted ? ' • ' + sch.holidayReason : ''} • Persistent`;
+      } else {
+        badgeType = sch && sch.isClosed ? `Journey • EQ ${q.status}` : `Journey • Chart ~${sch ? sch.chartTime : ''}`;
+        timeStr = (findTrainByNo(q.trainNo) || {}).bsbDep || (findTrainByNo(q.trainNo) || {}).startTime || '';
+        extraSub = route ? `${route}` : '';
+      }
+
+      items.push({
+        module: 'eq',
+        type: badgeType,
+        id: q.id,
+        date: iso,
+        time: timeStr,
+        title: `${trInfo || 'Train EQ'} • ${q.passengers || q.pnr}`,
+        subtitle: `PNR ${q.pnr || '—'} • ${q.travelClass || ''}${extraSub ? ' • ' + extraSub : ''}`,
+        raw: q
+      });
     });
   }
-  // Custom modules (supports multi-day ranges, start/end time, venue, tag, status)
-  state.modules.filter(m => m.active && !CORE_MODULES.some(c => c.key === m.key) && canView(m.key)).forEach(m => {
+  if (canView('nitya')) {
+    const nityaPersist = isModulePersistent('nitya');
+    state.nitya.filter(n => {
+      const isDone = n.status === 'Done' || n.status === 'Cancelled';
+      if (nityaPersist) {
+        if (isDone) return false;
+        if (!n.date) return iso >= TODAY_ISO;
+        return n.date === iso;
+      }
+      return n.date === iso;
+    }).forEach(n => {
+      const pTag = (nityaPersist && !n.date) ? 'Persistent • ' : '';
+      items.push({ module: 'nitya', type: n.entryType || 'Task', id: n.id, date: n.date || iso, time: n.time, title: n.title, subtitle: `${pTag}${n.entryType}${n.subject ? ' • ' + n.subject : ''}`, raw: n });
+    });
+  }
+  // Custom modules (supports multi-day ranges, start/end time, venue, tag, status, and Persistent daily tasks)
+  state.modules.filter(m => m.active && !SPECIAL_MODULE_KEYS.includes(m.key) && canView(m.key)).forEach(m => {
     const rows = state.customData[m.key] || [];
-    rows.filter(r => isDateInRange(iso, r.date, r.endDate || r.date)).forEach(r => {
-      const subParts = [r.venue, r.status, r.notes].filter(Boolean);
+    const isPersist = !!m.persistent;
+    rows.filter(r => {
+      const isDone = r.status === 'Done' || r.status === 'Cancelled';
+      if (isPersist) {
+        if (isDone) return false;
+        if (!r.date) return iso >= TODAY_ISO;
+        return isDateInRange(iso, r.date, r.endDate || r.date);
+      }
+      return r.date && isDateInRange(iso, r.date, r.endDate || r.date);
+    }).forEach(r => {
+      const subParts = [isPersist && !r.date ? 'Repeats daily until Done' : '', r.venue, r.status, r.notes].filter(Boolean);
       items.push({
         module: m.key,
         type: r.tag || m.label,
@@ -1967,6 +2291,7 @@ function renderDayEventCards(events) {
     { key: 'blw_calendar', label: 'BLW Holidays', icon: 'calendar-days' },
     { key: 'meetings',     label: 'GM Meetings & Events', icon: 'users' },
     { key: 'protocol',     label: 'Protocol Duties', icon: 'shield-check' },
+    { key: 'eq',           label: 'EQ Requests', icon: 'ticket' },
     { key: 'staff',        label: 'Staff Leave & On-Duty', icon: 'user-check' },
     { key: 'nitya',        label: 'Nitya • School & Homework', icon: 'backpack' }
   ];
@@ -2033,11 +2358,16 @@ function renderDayEventCards(events) {
           const timeRange = ev.time ? `${fmtTime(ev.time)}${endTimeStr ? '–' + endTimeStr : ''}` : '';
           const shouldJump = ev.module !== 'blw_calendar' && ev.module !== 'nitya';
           const attr = shouldJump ? `data-jump-card="${esc(ev.module)}::${esc(ev.id)}"` : `data-open-event="${esc(ev.module)}::${esc(ev.id)}"`;
+          const showDoneCheck = isModulePersistent(ev.module) && canEdit(ev.module);
           return `
-            <button type="button" ${attr}
-              class="w-full text-left rounded-2xl border p-3.5 shadow-xs active:scale-[0.995] transition"
+            <div class="w-full rounded-2xl border p-3.5 shadow-xs flex items-start gap-2.5 transition"
               style="background:${acc.bg};border-color:${acc.border};border-left:4px solid ${acc.dot}">
-              <div class="flex items-start justify-between gap-2">
+              ${showDoneCheck ? `
+                <button type="button" data-toggle-item-done="${esc(ev.module)}::${esc(ev.id)}" title="Mark Done"
+                  class="mt-0.5 w-5 h-5 rounded-md border-2 bg-white hover:bg-emerald-50 flex items-center justify-center shrink-0 transition"
+                  style="border-color:${acc.dot}"></button>
+              ` : ''}
+              <button type="button" ${attr} class="min-w-0 flex-1 text-left flex items-start justify-between gap-2">
                 <div class="min-w-0">
                   <div class="flex items-center gap-1.5 flex-wrap mb-1">
                     <span class="px-2 py-0.5 rounded-md text-[10px] font-bold text-white" style="background:${acc.dot}">${esc(ev.type)}</span>
@@ -2045,12 +2375,12 @@ function renderDayEventCards(events) {
                     ${schedCount ? `<span class="px-1.5 py-0.5 rounded-md text-[10px] font-bold bg-white/80 text-indigo-700 border border-indigo-200">${schedCount}-pt Schedule</span>` : ''}
                     ${badge}
                   </div>
-                  <div class="text-sm font-bold text-slate-900">${esc(ev.title)}</div>
-                  <div class="text-xs text-slate-600 mt-0.5">${esc(ev.subtitle)}</div>
+                  <div class="text-sm font-bold text-slate-900">${linkTrainsHtml(ev.title)}</div>
+                  <div class="text-xs text-slate-600 mt-0.5">${linkTrainsHtml(ev.subtitle)}</div>
                 </div>
                 <i data-lucide="chevron-right" class="w-4 h-4 text-slate-400 shrink-0 mt-1"></i>
-              </div>
-            </button>
+              </button>
+            </div>
           `;
         }).join('');
       }
@@ -2182,21 +2512,46 @@ function renderStaffView(root) {
     <div class="space-y-2.5">
       ${filtered.length ? filtered.map(s => {
         const isFocused = focusedStaffId === s.id;
+        const canEditStaff = canEdit('staff');
+        const stCls = s.status === 'Approved' ? 'bg-emerald-100 text-emerald-800 border-emerald-200'
+          : (s.status === 'Rejected' || s.status === 'Cancelled') ? 'bg-rose-100 text-rose-800 border-rose-200'
+          : 'bg-amber-100 text-amber-800 border-amber-200';
+        const gmYes = String(s.gmInformed || '').toLowerCase() === 'yes';
         return `
         <div data-card-id="staff::${esc(s.id)}" class="rounded-2xl border p-3.5 shadow-xs space-y-2 ${isFocused ? 'ring-2 ring-indigo-500' : ''}"
           style="background:${accStaff.bg};border-color:${accStaff.border};border-left:4px solid ${accStaff.dot}">
           <div class="flex items-start justify-between gap-2">
-            <div>
+            <div class="min-w-0">
               <div class="text-sm font-extrabold text-slate-900">${esc(s.staffName)}</div>
               <div class="text-xs text-slate-500">${esc(s.designation)}</div>
             </div>
-            <span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold text-white" style="background:${accStaff.dot}">${esc(s.category)}</span>
+            <div class="flex items-center gap-1.5 shrink-0">
+              <span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold text-white" style="background:${accStaff.dot}">${esc(s.category)}</span>
+              ${canEditStaff ? `<button type="button" data-edit-staff="${esc(s.id)}" title="Edit leave / duty record" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-white/90 hover:bg-indigo-50 border border-slate-200 text-slate-700 text-[10px] font-bold"><i data-lucide="pencil" class="w-3 h-3"></i>Edit</button>` : ''}
+            </div>
           </div>
           <div class="grid grid-cols-2 gap-1.5 bg-white/80 rounded-xl p-2.5 border border-slate-200/70 text-[11px]">
             <div><span class="text-slate-400 font-semibold block text-[10px] uppercase">From → To</span><b class="text-slate-900">${fmtDateShort(s.dateFrom)} → ${fmtDateShort(s.dateTo)}</b></div>
             <div><span class="text-slate-400 font-semibold block text-[10px] uppercase">Duration &amp; Type</span><b class="text-slate-900">${s.durationDays} day${s.durationDays === 1 ? '' : 's'}</b>${s.subtype ? ` • <span class="text-indigo-700 font-semibold">${esc(s.subtype)}</span>` : ''}</div>
-            <div><span class="text-slate-400 font-semibold block text-[10px] uppercase">Status</span><span class="px-1.5 py-0.5 rounded ${s.status === 'Approved' ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-700'} text-[10px] font-bold">${esc(s.status)}</span></div>
-            <div><span class="text-slate-400 font-semibold block text-[10px] uppercase">GM Informed</span><b class="text-slate-800">${esc(s.gmInformed || 'Not Mentioned')}</b>${s.substitute ? ` • Sub: ${esc(s.substitute)}` : ''}</div>
+            <div>
+              <span class="text-slate-400 font-semibold block text-[10px] uppercase mb-0.5">Status</span>
+              ${canEditStaff ? `
+                <select data-staff-status="${esc(s.id)}" class="px-2 py-0.5 rounded-lg border text-[10px] font-bold cursor-pointer ${stCls}">
+                  ${['Approved','Pending','Noted','Rejected','Cancelled'].map(opt => `<option value="${opt}" ${s.status === opt ? 'selected' : ''}>${opt}</option>`).join('')}
+                </select>
+              ` : `<span class="px-1.5 py-0.5 rounded ${stCls} text-[10px] font-bold">${esc(s.status)}</span>`}
+            </div>
+            <div>
+              <span class="text-slate-400 font-semibold block text-[10px] uppercase mb-0.5">GM Informed</span>
+              <div class="flex items-center gap-1.5 flex-wrap">
+                ${canEditStaff ? `
+                  <button type="button" data-staff-gm="${esc(s.id)}" class="px-2 py-0.5 rounded-lg border text-[10px] font-bold transition ${gmYes ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-slate-100 text-slate-600 border-slate-200'}">
+                    ${gmYes ? 'Yes ✓' : (s.gmInformed || 'No')}
+                  </button>
+                ` : `<b class="text-slate-800">${esc(s.gmInformed || 'Not Mentioned')}</b>`}
+                ${s.substitute ? `<span class="text-[10px] text-slate-600">Sub: ${esc(s.substitute)}</span>` : ''}
+              </div>
+            </div>
           </div>
           ${s.remarks ? `<p class="text-xs text-slate-600 bg-white/70 rounded-xl p-2 border border-slate-200/50">${esc(s.remarks)}</p>` : ''}
         </div>
@@ -2207,6 +2562,97 @@ function renderStaffView(root) {
   bindBackToCalendarBar();
   root.querySelectorAll('[data-sf]').forEach(b => b.addEventListener('click', () => { ui.staffFilter = b.getAttribute('data-sf'); renderApp(); }));
   document.getElementById('staffSearchInput')?.addEventListener('input', e => { ui.staffSearch = e.target.value; renderStaffView(root); lucide.createIcons(); });
+  root.querySelectorAll('[data-staff-status]').forEach(sel => {
+    sel.addEventListener('change', () => {
+      const sid = sel.getAttribute('data-staff-status');
+      const rec = state.staff.find(x => x.id === sid);
+      if (!rec) return;
+      rec.status = sel.value;
+      saveLocalState();
+      postToGas({ action: 'updateRecord', module: 'staff', record: rec });
+      showToast(`${rec.staffName}: ${rec.status} (synced)`);
+      renderApp();
+    });
+  });
+  root.querySelectorAll('[data-staff-gm]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const sid = btn.getAttribute('data-staff-gm');
+      const rec = state.staff.find(x => x.id === sid);
+      if (!rec) return;
+      rec.gmInformed = String(rec.gmInformed || '').toLowerCase() === 'yes' ? 'No' : 'Yes';
+      saveLocalState();
+      postToGas({ action: 'updateRecord', module: 'staff', record: rec });
+      showToast(`GM Informed → ${rec.gmInformed} (synced)`);
+      renderApp();
+    });
+  });
+  root.querySelectorAll('[data-edit-staff]').forEach(btn => {
+    btn.addEventListener('click', () => openEditStaffModal(btn.getAttribute('data-edit-staff')));
+  });
+}
+
+function openEditStaffModal(id) {
+  const s = state.staff.find(x => x.id === id);
+  if (!s) return;
+  openModal('Edit Staff Leave / Duty', `${s.staffName} • ${s.id}`, `
+    <form id="editStaffForm" class="space-y-2.5">
+      <input name="staffName" value="${esc(s.staffName)}" required placeholder="Staff Name *" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-semibold" />
+      <input name="designation" value="${esc(s.designation)}" required placeholder="Designation *" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs" />
+      <div class="grid grid-cols-2 gap-2">
+        <div>
+          <label class="text-[10px] font-bold text-slate-500">Category</label>
+          <select name="category" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs">
+            ${['Leave','On Duty','Tour','Training','Half Day'].map(c => `<option value="${c}" ${s.category === c ? 'selected' : ''}>${c}</option>`).join('')}
+          </select>
+        </div>
+        <div>
+          <label class="text-[10px] font-bold text-slate-500">Leave / Duty Type</label>
+          <input name="subtype" value="${esc(s.subtype || '')}" placeholder="CL / LAP / RH / Tour" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs" />
+        </div>
+      </div>
+      <div class="grid grid-cols-2 gap-2">
+        <div><label class="text-[10px] font-bold text-slate-500">From Date *</label><input name="dateFrom" type="date" value="${esc(s.dateFrom)}" required class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs" /></div>
+        <div><label class="text-[10px] font-bold text-slate-500">To Date *</label><input name="dateTo" type="date" value="${esc(s.dateTo)}" required class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs" /></div>
+      </div>
+      <div class="grid grid-cols-2 gap-2">
+        <div>
+          <label class="text-[10px] font-bold text-slate-500">Approval Status</label>
+          <select name="status" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs">
+            ${['Approved','Pending','Noted','Rejected','Cancelled'].map(st => `<option value="${st}" ${s.status === st ? 'selected' : ''}>${st}</option>`).join('')}
+          </select>
+        </div>
+        <div>
+          <label class="text-[10px] font-bold text-slate-500">GM Informed</label>
+          <select name="gmInformed" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs">
+            ${['Yes','No','Not Mentioned'].map(v => `<option value="${v}" ${(s.gmInformed || 'Not Mentioned') === v ? 'selected' : ''}>${v}</option>`).join('')}
+          </select>
+        </div>
+      </div>
+      <input name="substitute" value="${esc(s.substitute || '')}" placeholder="Substitute / Look-After (optional)" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs" />
+      <textarea name="remarks" rows="2" placeholder="Remarks / Reason" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs">${esc(s.remarks || '')}</textarea>
+      <button type="submit" class="w-full py-2.5 rounded-xl bg-indigo-600 text-white text-xs font-bold shadow-sm">Save &amp; Sync to Sheet</button>
+    </form>
+  `);
+  document.getElementById('editStaffForm')?.addEventListener('submit', e => {
+    e.preventDefault();
+    const obj = Object.fromEntries(new FormData(e.target).entries());
+    s.staffName = obj.staffName.trim();
+    s.designation = obj.designation.trim();
+    s.category = obj.category;
+    s.subtype = obj.subtype.trim();
+    s.dateFrom = obj.dateFrom;
+    s.dateTo = obj.dateTo >= obj.dateFrom ? obj.dateTo : obj.dateFrom;
+    s.durationDays = daysBetweenInclusive(s.dateFrom, s.dateTo);
+    s.status = obj.status;
+    s.gmInformed = obj.gmInformed;
+    s.substitute = obj.substitute.trim();
+    s.remarks = obj.remarks.trim();
+    saveLocalState();
+    postToGas({ action: 'updateRecord', module: 'staff', record: s });
+    closeModal();
+    showToast('Staff record updated & synced!');
+    renderApp();
+  });
 }
 
 // ==================== RENDER: GM MEETINGS ====================
@@ -2242,8 +2688,8 @@ function renderMeetingsView(root) {
                 ${dur ? `<span class="px-1.5 py-0.5 rounded bg-white/80 text-[10px] font-bold text-slate-600">${esc(dur)}</span>` : ''}
                 ${m.status ? `<span class="px-1.5 py-0.5 rounded text-[10px] font-bold ${m.status === 'Scheduled' ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-700'}">${esc(m.status)}</span>` : ''}
               </div>
-              <div class="text-sm font-extrabold text-slate-900">${esc(m.title)}</div>
-              <div class="text-xs text-slate-600 mt-0.5">${esc(m.venue || 'Venue TBD')}${m.organizer ? ' • ' + esc(m.organizer) : ''}</div>
+              <div class="text-sm font-extrabold text-slate-900">${linkTrainsHtml(m.title)}</div>
+              <div class="text-xs text-slate-600 mt-0.5">${linkTrainsHtml(m.venue || 'Venue TBD')}${m.organizer ? ' • ' + linkTrainsHtml(m.organizer) : ''}</div>
               ${m.vip ? `<div class="text-[11px] text-slate-600 mt-0.5"><b>Chair / VIP:</b> ${esc(m.vip)}</div>` : ''}
             </button>
             <button type="button" data-toggle-bell="meetings::${esc(m.id)}::${esc(m.title)}" title="Toggle Reminder"
@@ -2276,14 +2722,70 @@ function renderMeetingsView(root) {
 }
 
 // ==================== RENDER: PROTOCOL & LINKED ROOMS ====================
+function getProtocolLinkedRooms() {
+  const protById = new Map(state.protocol.map(p => [p.id, p]));
+  const result = [];
+  const coveredProtIds = new Set();
+
+  // 1. Live matched rooms returned by GAS (matched against Sheet1 / PRAVAS for active Protocol Requests)
+  (state.rooms || []).forEach(r => {
+    const linkedProts = (Array.isArray(r.protocolIds) ? r.protocolIds : [])
+      .map(id => protById.get(id))
+      .filter(Boolean);
+    if (!linkedProts.length) return;
+    linkedProts.forEach(p => coveredProtIds.add(p.id));
+    result.push({
+      id: r.id || 'Room',
+      building: r.building || (String(r.id || '').toUpperCase().startsWith('ORH') ? 'ORH' : 'OGH'),
+      guest: r.guest || linkedProts[0].visitors || 'VIP Guest',
+      from: r.from || linkedProts[0].eventDate || '',
+      to: r.to || linkedProts[linkedProts.length - 1].eventDate || '',
+      status: r.status || 'Booked',
+      ref: r.ref || '',
+      source: r.source || 'OGH/ORH Sheet1',
+      protocols: linkedProts
+    });
+  });
+
+  // 2. Direct fallback from Protocol Requests rows that specify a Linked Room / OGH Ref
+  const grouped = new Map();
+  state.protocol.forEach(p => {
+    const rawRoom = String(p.linkedRoom || '').trim();
+    if (!rawRoom || coveredProtIds.has(p.id)) return;
+    const tokens = rawRoom.toUpperCase().match(/\b(?:OGH|ORH)[-\s]?\d+[A-Z]?\b/g);
+    const roomLabel = tokens ? Array.from(new Set(tokens.map(t => t.replace(/\s+/g, '-')))).join(', ') : rawRoom;
+    const key = roomLabel.toLowerCase() + '::' + String(p.visitors || '').trim().toLowerCase();
+    if (!grouped.has(key)) {
+      grouped.set(key, {
+        id: roomLabel,
+        building: roomLabel.toUpperCase().includes('ORH') ? 'ORH' : 'OGH',
+        guest: p.visitors || 'VIP Guest',
+        from: p.eventDate || '',
+        to: p.eventDate || '',
+        status: p.status || 'Linked',
+        ref: p.applicant ? ('Ref: ' + p.applicant) : rawRoom,
+        source: 'Protocol Requests',
+        protocols: []
+      });
+    }
+    const entry = grouped.get(key);
+    entry.protocols.push(p);
+    if (p.eventDate && (!entry.from || p.eventDate < entry.from)) entry.from = p.eventDate;
+    if (p.eventDate && (!entry.to || p.eventDate > entry.to)) entry.to = p.eventDate;
+  });
+  grouped.forEach(v => result.push(v));
+  return result;
+}
+
 function renderProtocolView(root) {
   const accProt = getModuleAccent('protocol');
   const focusedId = (ui.focusedCard && ui.focusedCard.module === 'protocol') ? ui.focusedCard.id : null;
+  const linkedRooms = getProtocolLinkedRooms();
   root.innerHTML = `
     ${renderBackToCalendarBar('protocol')}
     <div class="flex bg-white p-1 rounded-xl border border-slate-200">
       <button type="button" id="btnProtReq" class="flex-1 py-2 rounded-lg text-xs font-bold ${ui.protocolSub === 'requests' ? 'bg-violet-600 text-white' : 'text-slate-600'}">Protocol Duties (${state.protocol.length})</button>
-      <button type="button" id="btnProtRooms" class="flex-1 py-2 rounded-lg text-xs font-bold ${ui.protocolSub === 'rooms' ? 'bg-violet-600 text-white' : 'text-slate-600'}">Linked Rooms (${state.rooms.length})</button>
+      <button type="button" id="btnProtRooms" class="flex-1 py-2 rounded-lg text-xs font-bold ${ui.protocolSub === 'rooms' ? 'bg-violet-600 text-white' : 'text-slate-600'}">Linked Rooms (${linkedRooms.length})</button>
     </div>
     ${ui.protocolSub === 'requests' ? `
       <div class="space-y-2.5">
@@ -2304,8 +2806,8 @@ function renderProtocolView(root) {
                   <span class="text-xs font-bold text-slate-700">${fmtDateShort(p.eventDate)}${st ? ' • ' + esc(st) : ''}${et ? '–' + esc(et) : ''}</span>
                   ${p.status ? `<span class="px-1.5 py-0.5 rounded text-[10px] font-bold ${p.status === 'Scheduled' ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-700'}">${esc(p.status)}</span>` : ''}
                 </div>
-                <div class="text-sm font-extrabold text-slate-900">${esc(p.location || p.category)}</div>
-                <div class="text-xs text-slate-600 mt-0.5">${esc(p.visitors || 'VIP')} (${esc(p.totalPersons || 1)} pax)${p.linkedRoom ? ' • Room: ' + esc(p.linkedRoom) : ''}</div>
+                <div class="text-sm font-extrabold text-slate-900">${linkTrainsHtml(p.location || p.category)}</div>
+                <div class="text-xs text-slate-600 mt-0.5">${linkTrainsHtml(p.visitors || 'VIP')} (${esc(p.totalPersons || 1)} pax)${p.linkedRoom ? ' • Room: ' + esc(p.linkedRoom) : ''}</div>
               </button>
               <button type="button" data-toggle-bell="protocol::${esc(p.id)}::${esc(p.location || p.category)}" title="Toggle Reminder"
                 class="p-2 rounded-xl shrink-0 transition ${bellOn ? 'bg-amber-500 text-white shadow-xs' : 'bg-white/80 text-slate-500 hover:text-indigo-600'}">
@@ -2331,17 +2833,39 @@ function renderProtocolView(root) {
         `}
       </div>
     ` : `
-      <div class="space-y-2">
-        ${state.rooms.map(r => `
-          <div class="bg-white rounded-2xl border border-slate-200 p-3.5 shadow-xs">
-            <div class="flex items-center justify-between">
-              <span class="px-2 py-0.5 rounded-md text-[10px] font-extrabold bg-slate-900 text-white">${esc(r.id)}</span>
+      <div class="space-y-2.5">
+        ${linkedRooms.length ? linkedRooms.map(r => `
+          <div class="bg-white rounded-2xl border border-slate-200 p-3.5 shadow-xs space-y-2">
+            <div class="flex items-center justify-between gap-2 flex-wrap">
+              <div class="flex items-center gap-1.5 flex-wrap">
+                <span class="px-2 py-0.5 rounded-md text-[10px] font-extrabold bg-slate-900 text-white">${esc(r.id)}</span>
+                <span class="px-2 py-0.5 rounded-md text-[10px] font-bold ${r.source === 'PRAVAS' ? 'bg-sky-100 text-sky-700' : r.source === 'OGH/ORH Sheet1' ? 'bg-emerald-100 text-emerald-700' : 'bg-violet-100 text-violet-700'}">${esc(r.source)}</span>
+              </div>
               <span class="text-[11px] font-bold text-emerald-700">${esc(r.status)}</span>
             </div>
-            <div class="text-sm font-bold text-slate-900 mt-1">${esc(r.guest)}</div>
-            <div class="text-xs text-slate-500">${fmtDateShort(r.from)} → ${fmtDateShort(r.to)} • ${esc(r.ref)}</div>
+            <div>
+              <div class="text-sm font-bold text-slate-900">${esc(r.guest)}</div>
+              <div class="text-xs text-slate-500 mt-0.5">${r.from ? fmtDateShort(r.from) + (r.to && r.to !== r.from ? ' → ' + fmtDateShort(r.to) : '') : 'Dates in Protocol'}${r.ref ? ' • ' + esc(r.ref) : ''}</div>
+            </div>
+            <div class="pt-1.5 border-t border-slate-100 space-y-1">
+              <div class="text-[10px] font-bold uppercase tracking-wide text-slate-400">Linked Protocol ${r.protocols.length > 1 ? 'Duties' : 'Duty'}</div>
+              <div class="flex flex-wrap gap-1.5">
+                ${r.protocols.map(p => `
+                  <button type="button" data-open-event="protocol::${esc(p.id)}"
+                    class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-violet-50 hover:bg-violet-100 border border-violet-200 text-[11px] font-bold text-violet-800 transition">
+                    <span>${fmtDateShort(p.eventDate)} • ${esc(p.category || 'Protocol')}</span>
+                    <i data-lucide="chevron-right" class="w-3 h-3"></i>
+                  </button>
+                `).join('')}
+              </div>
+            </div>
           </div>
-        `).join('')}
+        `).join('') : `
+          <div class="bg-white rounded-2xl border border-dashed border-slate-300 p-6 text-center space-y-1.5">
+            <div class="text-xs font-semibold text-slate-600">No rooms linked to active protocol duties yet.</div>
+            <div class="text-[11px] text-slate-400">Add a room number (e.g. OGH-02 or ORH-205) in a Protocol Duty's Linked Room field to link it automatically with Sheet1 / PRAVAS.</div>
+          </div>
+        `}
       </div>
     `}
   `;
@@ -2513,6 +3037,540 @@ function renderNityaView(root) {
 }
 
 // ==================== RENDER: ALL MODULES DRAWER VIEW ====================
+
+// ==================== RENDER: EQ REQUESTS VIEW ====================
+function renderEqView(root) {
+  const acc = getModuleAccent('eq');
+  const focusedId = (ui.focusedCard && ui.focusedCard.module === 'eq') ? ui.focusedCard.id : null;
+  const editable = canEdit('eq');
+  const q = (ui.eqSearch || '').trim().toLowerCase();
+  const list = [...(state.eqRequests || [])].filter(item => {
+    if (ui.eqFilter !== 'all') {
+      const st = String(item.status || 'Pending').toLowerCase();
+      if (ui.eqFilter === 'Confirmed' && !st.includes('confirm') && !st.includes('allot')) return false;
+      if (ui.eqFilter === 'Pending' && !st.includes('pend') && !st.includes('req') && !st.includes('sent')) return false;
+      if (ui.eqFilter === 'Regret' && !st.includes('regret') && !st.includes('cancel')) return false;
+    }
+    if (q) {
+      const hay = `${item.id} ${item.pnr} ${item.trainNo} ${item.trainName} ${item.passengers} ${item.fromStation} ${item.toStation} ${item.authority} ${item.referringOfficer} ${item.diaryNo} ${item.remarks}`.toLowerCase();
+      if (!hay.includes(q)) return false;
+    }
+    return true;
+  }).sort((a, b) => String(a.doj || '').localeCompare(String(b.doj || '')));
+
+  const pendingCount = (state.eqRequests || []).filter(x => String(x.status || 'Pending').toLowerCase().includes('pend')).length;
+
+  root.innerHTML = `
+    ${renderBackToCalendarBar('eq')}
+    <div class="rounded-2xl border p-3.5 flex items-center justify-between gap-2"
+      style="background:${acc.bg};border-color:${acc.border}">
+      <div class="min-w-0">
+        <div class="flex items-center gap-1.5 flex-wrap">
+          <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background:${acc.dot}"></span>
+          <div class="text-sm font-extrabold text-slate-900">Emergency Quota (EQ) Requests</div>
+          <span class="px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-white/80" style="color:${acc.text}">${(state.eqRequests || []).length}</span>
+          ${pendingCount ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800">${pendingCount} Pending</span>` : ''}
+        </div>
+        <div class="text-[11px] text-slate-600 mt-0.5">Tap any 🚆 train chip for timetable &amp; platform, or copy WhatsApp EQ text</div>
+      </div>
+      ${editable ? `<button type="button" id="btnAddEq" class="px-3 py-1.5 rounded-xl text-white text-xs font-bold shrink-0 shadow-xs" style="background:${acc.dot}">+ New EQ</button>` : ''}
+    </div>
+
+    <div class="flex flex-col sm:flex-row gap-2">
+      <input id="eqSearchInput" type="search" value="${esc(ui.eqSearch || '')}" placeholder="Search PNR, train, passenger, authority..."
+        class="flex-1 px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs focus:outline-none focus:ring-2 focus:ring-orange-400" />
+      <div class="flex gap-1.5 overflow-x-auto pb-0.5">
+        ${[
+          { k: 'all', l: 'All' },
+          { k: 'Pending', l: 'Pending' },
+          { k: 'Confirmed', l: 'Confirmed' },
+          { k: 'Regret', l: 'Regret' }
+        ].map(f => `
+          <button type="button" data-eq-filter="${f.k}"
+            class="px-3 py-1.5 rounded-xl text-xs font-bold shrink-0 border transition ${ui.eqFilter === f.k ? 'bg-slate-900 text-white border-slate-900' : 'bg-white text-slate-600 border-slate-200'}">${f.l}</button>
+        `).join('')}
+      </div>
+    </div>
+
+    <div class="space-y-2.5">
+      ${list.length ? list.map(eq => {
+        const isFocused = focusedId === eq.id;
+        const stLower = String(eq.status || 'Pending').toLowerCase();
+        const stBadge = stLower.includes('confirm') || stLower.includes('allot')
+          ? 'bg-emerald-100 text-emerald-800'
+          : stLower.includes('regret') || stLower.includes('cancel')
+          ? 'bg-rose-100 text-rose-700'
+          : 'bg-amber-100 text-amber-800';
+        const trObj = findTrainByNo(eq.trainNo);
+        const sch = computeEqSchedule(eq);
+        const todayIso = getTodayIso();
+        const isSendDueToday = sch && !sch.isClosed && todayIso >= sch.idealSendDate && todayIso <= sch.cutoffDate;
+        return `
+          <div data-card-id="eq::${esc(eq.id)}"
+            class="rounded-2xl border p-3.5 shadow-xs transition space-y-2.5 ${isFocused ? 'card-focus-highlight' : ''}"
+            style="background:${acc.bg};border-color:${acc.border};border-left:4px solid ${acc.dot}">
+            <div class="flex items-start justify-between gap-2">
+              <div class="min-w-0 flex-1 space-y-1">
+                <div class="flex items-center gap-1.5 flex-wrap">
+                  <span class="px-2 py-0.5 rounded-md text-[10px] font-extrabold bg-slate-900 text-white">PNR ${esc(eq.pnr || '—')}</span>
+                  ${eq.doj ? `<span class="text-xs font-bold text-slate-800">${fmtDateShort(eq.doj)}</span>` : ''}
+                  ${eq.travelClass ? `<span class="px-1.5 py-0.5 rounded-md text-[10px] font-bold bg-white/90 text-slate-700 border border-slate-200">${esc(eq.travelClass)}</span>` : ''}
+                  ${eq.dutyType ? `<span class="px-1.5 py-0.5 rounded-md text-[10px] font-bold bg-indigo-50 text-indigo-700">${esc(eq.dutyType)}</span>` : ''}
+                </div>
+                <div class="text-sm font-extrabold text-slate-900 flex items-center gap-1 flex-wrap">
+                  ${linkTrainsHtml(eq.trainNo || '')}
+                  <span>${esc(eq.trainName || (trObj ? trObj.trainName : ''))}</span>
+                </div>
+                <div class="text-xs font-semibold text-slate-700">${esc(eq.fromStation || '—')} → ${esc(eq.toStation || '—')}${trObj && trObj.bsbPlatform ? ` • <span class="text-sky-700 font-bold">PF ${esc(trObj.bsbPlatform)}</span>` : ''}</div>
+              </div>
+              <div class="flex flex-col items-end gap-1 shrink-0">
+                ${editable ? `
+                  <select data-eq-status="${esc(eq.id)}" class="px-2 py-1 rounded-lg text-[11px] font-bold border border-black/10 ${stBadge}">
+                    ${['Pending','Sent to EQ Cell','Confirmed','Allotted','Regret','Cancelled'].map(s => `<option value="${s}" ${eq.status === s ? 'selected' : ''}>${s}</option>`).join('')}
+                  </select>
+                ` : `<span class="px-2 py-0.5 rounded-lg text-[10px] font-bold ${stBadge}">${esc(eq.status || 'Pending')}</span>`}
+              </div>
+            </div>
+
+            ${sch ? `
+              <div class="rounded-xl p-2.5 border text-[11px] space-y-1 ${isSendDueToday ? 'bg-amber-50 border-amber-300' : 'bg-sky-50/70 border-sky-200'}">
+                <div class="flex items-center justify-between gap-2 flex-wrap">
+                  <span class="font-extrabold uppercase tracking-wide text-[10px] ${isSendDueToday ? 'text-amber-800' : 'text-sky-800'}">
+                    ${sch.isClosed ? 'EQ Timing Summary' : isSendDueToday ? '⚡ Action Window Active (Persistent till DOJ)' : 'Smart EQ Schedule (Persistent till DOJ)'}
+                  </span>
+                  ${sch.holidayAdjusted ? `<span class="px-1.5 py-0.5 rounded bg-rose-100 text-rose-700 text-[9px] font-bold">Adj. for ${esc(sch.holidayReason)}</span>` : ''}
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-1.5 pt-0.5">
+                  <div class="bg-white/85 rounded-lg px-2 py-1 border border-black/5">
+                    <div class="text-[9px] font-bold uppercase text-slate-400">Ideal Send EQ</div>
+                    <div class="font-extrabold text-slate-800">${fmtDateShort(sch.idealSendDate)} • ${esc(sch.idealSendTime)}</div>
+                  </div>
+                  <div class="bg-white/85 rounded-lg px-2 py-1 border border-black/5">
+                    <div class="text-[9px] font-bold uppercase text-slate-400">EQ Cell Cutoff</div>
+                    <div class="font-extrabold text-rose-700">${fmtDateShort(sch.cutoffDate)} • ${esc(sch.cutoffTime)}</div>
+                  </div>
+                  <div class="bg-white/85 rounded-lg px-2 py-1 border border-black/5">
+                    <div class="text-[9px] font-bold uppercase text-slate-400">Est. 1st Chart</div>
+                    <div class="font-extrabold text-indigo-700">${fmtDateShort(sch.chartDate)} • ~${esc(sch.chartTime)}</div>
+                  </div>
+                </div>
+              </div>
+            ` : ''}
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5 text-[11px] bg-white/75 rounded-xl p-2.5 border border-black/5">
+              <div><span class="text-slate-400 font-bold uppercase text-[9px]">Passenger(s)</span><div class="font-bold text-slate-800">${esc(eq.passengers || '—')} (${esc(eq.totalPax || 1)} pax)${eq.mobile ? ' • ' + esc(eq.mobile) : ''}</div></div>
+              <div><span class="text-slate-400 font-bold uppercase text-[9px]">Addressed Authority</span><div class="font-semibold text-slate-700">${esc(eq.authority || '—')}${eq.diaryNo ? ' • Diary: ' + esc(eq.diaryNo) : ''}</div></div>
+              ${eq.referringOfficer ? `<div class="sm:col-span-2"><span class="text-slate-400 font-bold uppercase text-[9px]">Referring Officer / Quota</span><div class="text-slate-700">${esc(eq.referringOfficer)}</div></div>` : ''}
+              ${eq.remarks ? `<div class="sm:col-span-2"><span class="text-slate-400 font-bold uppercase text-[9px]">Remarks</span><div class="text-slate-600">${linkTrainsHtml(eq.remarks)}</div></div>` : ''}
+            </div>
+
+            <div class="flex items-center justify-between gap-2 flex-wrap pt-1 border-t border-black/5">
+              <div class="flex items-center gap-1.5 flex-wrap">
+                ${renderReadinessBadge('eq', eq.id, eq.doj)}
+                <button type="button" data-copy-eq="${esc(eq.id)}"
+                  class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold transition">
+                  <i data-lucide="copy" class="w-3 h-3"></i><span>Copy WhatsApp EQ</span>
+                </button>
+              </div>
+              <div class="flex items-center gap-2">
+                ${editable ? `<button type="button" data-edit-eq="${esc(eq.id)}" class="text-[11px] font-bold text-slate-700 hover:text-indigo-700">Edit</button>` : ''}
+                <button type="button" data-open-event="eq::${esc(eq.id)}" class="text-[11px] font-extrabold text-indigo-700 flex items-center gap-0.5">
+                  <span>Checklist &amp; Details</span><i data-lucide="chevron-right" class="w-3.5 h-3.5"></i>
+                </button>
+              </div>
+            </div>
+          </div>
+        `;
+      }).join('') : `
+        <div class="bg-white rounded-2xl border border-dashed border-slate-300 p-6 text-center space-y-2">
+          <div class="text-xs text-slate-500">No EQ requests match this filter.</div>
+          ${editable ? `<button type="button" id="btnEmptyAddEq" class="px-4 py-2 rounded-xl bg-orange-600 text-white text-xs font-bold">+ Add EQ Request</button>` : ''}
+        </div>
+      `}
+    </div>
+  `;
+
+  bindBackToCalendarBar();
+  bindEventCardClicks(root);
+  document.getElementById('btnAddEq')?.addEventListener('click', () => openEqModal(null));
+  document.getElementById('btnEmptyAddEq')?.addEventListener('click', () => openEqModal(null));
+  document.getElementById('eqSearchInput')?.addEventListener('input', e => { ui.eqSearch = e.target.value; renderEqView(root); lucide.createIcons(); });
+  root.querySelectorAll('[data-eq-filter]').forEach(b => b.addEventListener('click', () => { ui.eqFilter = b.getAttribute('data-eq-filter'); renderApp(); }));
+  root.querySelectorAll('[data-copy-eq]').forEach(b => b.addEventListener('click', () => {
+    const eq = (state.eqRequests || []).find(x => x.id === b.getAttribute('data-copy-eq'));
+    if (eq) copyText(formatEqWhatsApp(eq), 'WhatsApp EQ message copied!');
+  }));
+  root.querySelectorAll('[data-edit-eq]').forEach(b => b.addEventListener('click', () => {
+    const eq = (state.eqRequests || []).find(x => x.id === b.getAttribute('data-edit-eq'));
+    if (eq) openEqModal(eq);
+  }));
+  root.querySelectorAll('[data-eq-status]').forEach(sel => sel.addEventListener('change', () => {
+    const eq = (state.eqRequests || []).find(x => x.id === sel.getAttribute('data-eq-status'));
+    if (!eq) return;
+    eq.status = sel.value;
+    saveLocalState();
+    postToGas({ action: 'updateRecord', module: 'eq', record: eq });
+    showToast(`EQ ${eq.pnr || eq.id} → ${eq.status} (synced)`);
+    renderApp();
+  }));
+}
+
+function openEqModal(existing) {
+  const isEdit = !!existing;
+  const r = existing || {
+    id: nextSeqId('EQ-2026', state.eqRequests || []),
+    pnr: '', trainNo: '', trainName: '', doj: TODAY_ISO, travelClass: 'First AC (1A)',
+    fromStation: 'Varanasi Jn (BSB)', toStation: 'New Delhi (NDLS)', passengers: '',
+    totalPax: 1, mobile: '', referringOfficer: '', authority: 'Station Director, N. Railway, Varanasi',
+    diaryNo: '', dutyType: 'On Duty', status: 'Pending', remarks: ''
+  };
+  const body = `
+    <form id="eqForm" class="space-y-2.5 text-xs">
+      <div class="grid grid-cols-2 gap-2">
+        <div><label class="font-bold text-slate-600">PNR Number *</label><input id="eqPnr" required value="${esc(r.pnr)}" placeholder="230-1346925" class="mt-1 w-full px-3 py-2 rounded-xl border border-slate-300" /></div>
+        <div><label class="font-bold text-slate-600">Date of Journey *</label><input id="eqDoj" type="date" required value="${esc(r.doj)}" class="mt-1 w-full px-3 py-2 rounded-xl border border-slate-300" /></div>
+      </div>
+      <div class="grid grid-cols-2 gap-2">
+        <div><label class="font-bold text-slate-600">Train No. *</label><input id="eqTrainNo" required value="${esc(r.trainNo)}" placeholder="27421" class="mt-1 w-full px-3 py-2 rounded-xl border border-slate-300" /></div>
+        <div><label class="font-bold text-slate-600">Train Name</label><input id="eqTrainName" value="${esc(r.trainName)}" placeholder="Auto-fills if in Trains DB" class="mt-1 w-full px-3 py-2 rounded-xl border border-slate-300" /></div>
+      </div>
+      <div id="eqSmartPreview" class="rounded-xl p-2.5 bg-sky-50 border border-sky-200 text-[11px] space-y-1"></div>
+      <div class="grid grid-cols-2 gap-2">
+        <div><label class="font-bold text-slate-600">From Station</label><input id="eqFrom" value="${esc(r.fromStation)}" class="mt-1 w-full px-3 py-2 rounded-xl border border-slate-300" /></div>
+        <div><label class="font-bold text-slate-600">To Station</label><input id="eqTo" value="${esc(r.toStation)}" class="mt-1 w-full px-3 py-2 rounded-xl border border-slate-300" /></div>
+      </div>
+      <div class="grid grid-cols-3 gap-2">
+        <div class="col-span-2"><label class="font-bold text-slate-600">Class</label><input id="eqClass" value="${esc(r.travelClass)}" placeholder="First AC (1A)" class="mt-1 w-full px-3 py-2 rounded-xl border border-slate-300" /></div>
+        <div><label class="font-bold text-slate-600">Total Pax</label><input id="eqPax" type="number" min="1" value="${esc(r.totalPax || 1)}" class="mt-1 w-full px-3 py-2 rounded-xl border border-slate-300" /></div>
+      </div>
+      <div><label class="font-bold text-slate-600">Passenger Name(s) *</label><input id="eqPassengers" required value="${esc(r.passengers)}" placeholder="Mr. Name (Designation)" class="mt-1 w-full px-3 py-2 rounded-xl border border-slate-300" /></div>
+      <div class="grid grid-cols-2 gap-2">
+        <div><label class="font-bold text-slate-600">Mobile</label><input id="eqMobile" value="${esc(r.mobile)}" class="mt-1 w-full px-3 py-2 rounded-xl border border-slate-300" /></div>
+        <div><label class="font-bold text-slate-600">On Duty / Personal</label>
+          <select id="eqDuty" class="mt-1 w-full px-3 py-2 rounded-xl border border-slate-300 bg-white">
+            ${['On Duty','Personal'].map(v => `<option value="${v}" ${r.dutyType === v ? 'selected' : ''}>${v}</option>`).join('')}
+          </select>
+        </div>
+      </div>
+      <div><label class="font-bold text-slate-600">Referring Officer / Quota</label><input id="eqRef" value="${esc(r.referringOfficer)}" class="mt-1 w-full px-3 py-2 rounded-xl border border-slate-300" /></div>
+      <div class="grid grid-cols-2 gap-2">
+        <div><label class="font-bold text-slate-600">Addressed Authority</label><input id="eqAuth" value="${esc(r.authority)}" class="mt-1 w-full px-3 py-2 rounded-xl border border-slate-300" /></div>
+        <div><label class="font-bold text-slate-600">Diary No.</label><input id="eqDiary" value="${esc(r.diaryNo)}" class="mt-1 w-full px-3 py-2 rounded-xl border border-slate-300" /></div>
+      </div>
+      <div><label class="font-bold text-slate-600">Status</label>
+        <select id="eqStatus" class="mt-1 w-full px-3 py-2 rounded-xl border border-slate-300 bg-white">
+          ${['Pending','Sent to EQ Cell','Confirmed','Allotted','Regret','Cancelled'].map(s => `<option value="${s}" ${r.status === s ? 'selected' : ''}>${s}</option>`).join('')}
+        </select>
+      </div>
+      <div><label class="font-bold text-slate-600">Remarks</label><textarea id="eqRemarks" rows="2" class="mt-1 w-full px-3 py-2 rounded-xl border border-slate-300">${esc(r.remarks)}</textarea></div>
+      <button type="submit" class="w-full py-2.5 rounded-xl bg-orange-600 hover:bg-orange-700 text-white font-bold">${isEdit ? 'Save EQ Changes' : 'Add EQ Request'}</button>
+    </form>
+  `;
+  openModal(isEdit ? 'Edit EQ Request' : 'New EQ Request', r.id, body);
+  function refreshEqSmartPreview() {
+    const box = document.getElementById('eqSmartPreview');
+    if (!box) return;
+    const tNo = (document.getElementById('eqTrainNo')?.value || '').trim();
+    const dojVal = (document.getElementById('eqDoj')?.value || '').trim();
+    const sch = computeEqSchedule({ trainNo: tNo, doj: dojVal, status: 'Pending' });
+    if (!sch) {
+      box.innerHTML = '<div class="text-slate-500">Enter <b>Train No.</b> and <b>Date of Journey</b> to auto-calculate Charting Time &amp; Ideal EQ Send window.</div>';
+      return;
+    }
+    box.innerHTML = `
+      <div class="font-extrabold text-sky-900 flex items-center justify-between gap-2 flex-wrap">
+        <span>Smart EQ Timing Preview</span>
+        ${sch.depTime ? `<span class="text-[10px] font-bold text-sky-700">Dep ${esc(sch.depTime)} (${esc(sch.originStation || 'Origin')})</span>` : '<span class="text-[10px] font-bold text-amber-700">Train not in DB — using conservative cutoff</span>'}
+      </div>
+      <div class="grid grid-cols-3 gap-1.5 pt-0.5">
+        <div class="bg-white rounded-lg p-1.5 border border-sky-100"><div class="text-[9px] text-slate-400 font-bold uppercase">Ideal Send</div><div class="font-extrabold text-slate-800">${fmtDateShort(sch.idealSendDate)} ${esc(sch.idealSendTime)}</div></div>
+        <div class="bg-white rounded-lg p-1.5 border border-sky-100"><div class="text-[9px] text-slate-400 font-bold uppercase">EQ Cutoff</div><div class="font-extrabold text-rose-700">${fmtDateShort(sch.cutoffDate)} ${esc(sch.cutoffTime)}</div></div>
+        <div class="bg-white rounded-lg p-1.5 border border-sky-100"><div class="text-[9px] text-slate-400 font-bold uppercase">1st Chart</div><div class="font-extrabold text-indigo-700">${fmtDateShort(sch.chartDate)} ~${esc(sch.chartTime)}</div></div>
+      </div>
+      <div class="text-[10px] text-slate-600">
+        <b>Calendar:</b> Persistent daily from <b>${fmtDateShort(sch.idealSendDate)}</b> → <b>${fmtDateShort(dojVal)}</b> until Confirmed/Cancelled.${sch.holidayAdjusted ? ` <span class="text-rose-700 font-bold">(Shifted earlier for ${esc(sch.holidayReason)})</span>` : ''}
+      </div>
+    `;
+  }
+  refreshEqSmartPreview();
+  document.getElementById('eqDoj')?.addEventListener('change', refreshEqSmartPreview);
+  document.getElementById('eqTrainNo')?.addEventListener('input', refreshEqSmartPreview);
+  // Auto-fill train name / stations when user enters a known train number
+  document.getElementById('eqTrainNo')?.addEventListener('blur', e => {
+    const tr = findTrainByNo(e.target.value);
+    if (tr) {
+      const tn = document.getElementById('eqTrainName');
+      if (tn && !tn.value.trim()) tn.value = tr.trainName;
+      const fr = document.getElementById('eqFrom');
+      const to = document.getElementById('eqTo');
+      if (fr && !fr.value.trim() && tr.fromStation) fr.value = tr.fromStation;
+      if (to && !to.value.trim() && tr.toStation) to.value = tr.toStation;
+    }
+    refreshEqSmartPreview();
+  });
+  document.getElementById('eqForm')?.addEventListener('submit', e => {
+    e.preventDefault();
+    const rec = {
+      id: r.id,
+      pnr: document.getElementById('eqPnr').value.trim(),
+      trainNo: document.getElementById('eqTrainNo').value.trim(),
+      trainName: document.getElementById('eqTrainName').value.trim(),
+      doj: document.getElementById('eqDoj').value,
+      travelClass: document.getElementById('eqClass').value.trim(),
+      fromStation: document.getElementById('eqFrom').value.trim(),
+      toStation: document.getElementById('eqTo').value.trim(),
+      passengers: document.getElementById('eqPassengers').value.trim(),
+      totalPax: Number(document.getElementById('eqPax').value || 1),
+      mobile: document.getElementById('eqMobile').value.trim(),
+      referringOfficer: document.getElementById('eqRef').value.trim(),
+      authority: document.getElementById('eqAuth').value.trim(),
+      diaryNo: document.getElementById('eqDiary').value.trim(),
+      dutyType: document.getElementById('eqDuty').value,
+      status: document.getElementById('eqStatus').value,
+      remarks: document.getElementById('eqRemarks').value.trim()
+    };
+    if (isEdit) {
+      const idx = state.eqRequests.findIndex(x => x.id === rec.id);
+      if (idx >= 0) state.eqRequests[idx] = rec;
+      postToGas({ action: 'updateRecord', module: 'eq', record: rec });
+    } else {
+      state.eqRequests.push(rec);
+      postToGas({ action: 'addRecord', module: 'eq', record: rec });
+    }
+    saveLocalState();
+    closeModal();
+    showToast(isEdit ? 'EQ Request updated & synced' : 'EQ Request added & synced');
+    renderApp();
+  });
+}
+
+// ==================== RENDER: TRAINS DATABASE VIEW ====================
+function renderTrainsView(root) {
+  const acc = getModuleAccent('trains');
+  const editable = canEdit('trains');
+  const q = (ui.trainSearch || '').trim().toLowerCase();
+  const list = [...(state.trains || [])].filter(t => {
+    const stn = String(t.bsbStation || '').toLowerCase();
+    const runsBsb = String(t.runsThroughBsb || '').toLowerCase() === 'yes';
+    if (ui.trainFilter === 'bsb_only' && !runsBsb) return false;
+    if (ui.trainFilter === 'bsb' && !stn.includes('varanasi') && !stn.includes('bsb')) return false;
+    if (ui.trainFilter === 'bnrs' && !stn.includes('banaras') && !stn.includes('bnrs')) return false;
+    if (q) {
+      const hay = `${t.trainNo} ${t.trainName} ${t.fromStation} ${t.toStation} ${t.bsbStation} ${t.bsbPlatform} ${t.daysOfRun} ${t.notes}`.toLowerCase();
+      if (!hay.includes(q)) return false;
+    }
+    return true;
+  }).sort((a, b) => String(a.trainNo || '').localeCompare(String(b.trainNo || '')));
+
+  root.innerHTML = `
+    ${ui.trainReturnView ? `
+      <div class="flex items-center justify-between gap-2 px-3 py-2 rounded-2xl bg-sky-50 border border-sky-200">
+        <button type="button" id="btnTrainBack" class="inline-flex items-center gap-1.5 text-xs font-extrabold text-sky-800">
+          <i data-lucide="arrow-left" class="w-4 h-4"></i><span>Back to previous view</span>
+        </button>
+        ${ui.focusedTrainNo ? `<span class="text-[11px] font-bold text-sky-700">Showing Train ${esc(ui.focusedTrainNo)}</span>` : ''}
+      </div>
+    ` : ''}
+
+    <div class="rounded-2xl border p-3.5 flex items-center justify-between gap-2"
+      style="background:${acc.bg};border-color:${acc.border}">
+      <div class="min-w-0">
+        <div class="flex items-center gap-1.5 flex-wrap">
+          <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background:${acc.dot}"></span>
+          <div class="text-sm font-extrabold text-slate-900">Trains Database</div>
+          <span class="px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-white/80" style="color:${acc.text}">${(state.trains || []).length}</span>
+        </div>
+        <div class="text-[11px] text-slate-600 mt-0.5">Timings, Varanasi/Banaras halts &amp; platforms • Linked automatically from train numbers across the app</div>
+      </div>
+      ${editable ? `<button type="button" id="btnAddTrain" class="px-3 py-1.5 rounded-xl text-white text-xs font-bold shrink-0 shadow-xs" style="background:${acc.dot}">+ Add Train</button>` : ''}
+    </div>
+
+    <div class="flex flex-col sm:flex-row gap-2">
+      <input id="trainSearchInput" type="search" value="${esc(ui.trainSearch || '')}" placeholder="Search train no., name, station, platform..."
+        class="flex-1 px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs focus:outline-none focus:ring-2 focus:ring-sky-400" />
+      <div class="flex gap-1.5 overflow-x-auto pb-0.5">
+        ${[
+          { k: 'all', l: 'All Trains' },
+          { k: 'bsb', l: 'Varanasi Jn (BSB)' },
+          { k: 'bnrs', l: 'Banaras (BNRS)' },
+          { k: 'bsb_only', l: 'Via BSB/BNRS' }
+        ].map(f => `
+          <button type="button" data-train-filter="${f.k}"
+            class="px-3 py-1.5 rounded-xl text-xs font-bold shrink-0 border transition ${ui.trainFilter === f.k ? 'bg-slate-900 text-white border-slate-900' : 'bg-white text-slate-600 border-slate-200'}">${f.l}</button>
+        `).join('')}
+      </div>
+    </div>
+
+    <div class="space-y-2.5">
+      ${list.length ? list.map(t => {
+        const isFocused = ui.focusedTrainNo && String(ui.focusedTrainNo) === String(t.trainNo);
+        const runsBsb = String(t.runsThroughBsb || '').toLowerCase() === 'yes';
+        const mentions = getTrainMentions(t.trainNo);
+        return `
+          <div data-train-card="${esc(t.trainNo)}"
+            class="rounded-2xl border p-3.5 shadow-xs transition space-y-2.5 ${isFocused ? 'card-focus-highlight ring-2 ring-sky-500' : ''}"
+            style="background:${acc.bg};border-color:${acc.border};border-left:4px solid ${acc.dot}">
+            <div class="flex items-start justify-between gap-2">
+              <div class="min-w-0">
+                <div class="flex items-center gap-1.5 flex-wrap">
+                  <span class="px-2 py-0.5 rounded-lg text-xs font-extrabold bg-slate-900 text-white">🚆 ${esc(t.trainNo)}</span>
+                  <span class="text-sm font-extrabold text-slate-900">${esc(t.trainName)}</span>
+                </div>
+                ${t.daysOfRun ? `<div class="text-[11px] text-slate-500 mt-0.5">Runs: <b>${esc(t.daysOfRun)}</b></div>` : ''}
+              </div>
+              <div class="flex items-center gap-1.5 shrink-0">
+                ${t.bsbPlatform ? `<span class="px-2 py-1 rounded-lg bg-sky-600 text-white text-[11px] font-extrabold">PF ${esc(t.bsbPlatform)}</span>` : ''}
+                ${editable ? `<button type="button" data-edit-train="${esc(t.trainNo)}" class="px-2.5 py-1 rounded-lg bg-white/90 hover:bg-white border border-slate-200 text-[11px] font-bold text-slate-700">Edit</button>` : ''}
+              </div>
+            </div>
+
+            <div class="grid grid-cols-2 gap-2 bg-white/80 rounded-xl p-2.5 border border-black/5 text-xs">
+              <div>
+                <div class="text-[9px] font-bold uppercase text-slate-400">Origin / Departure</div>
+                <div class="font-bold text-slate-800">${esc(t.fromStation || '—')}</div>
+                <div class="text-[11px] font-extrabold text-indigo-700">${esc(t.startTime || '—')}</div>
+              </div>
+              <div>
+                <div class="text-[9px] font-bold uppercase text-slate-400">Destination / Arrival</div>
+                <div class="font-bold text-slate-800">${esc(t.toStation || '—')}</div>
+                <div class="text-[11px] font-extrabold text-indigo-700">${esc(t.endTime || '—')}</div>
+              </div>
+            </div>
+
+            <div class="rounded-xl p-2.5 border text-xs ${runsBsb ? 'bg-emerald-50/80 border-emerald-200' : 'bg-slate-50 border-slate-200'}">
+              <div class="flex items-center justify-between gap-2 flex-wrap">
+                <span class="text-[10px] font-extrabold uppercase tracking-wide ${runsBsb ? 'text-emerald-800' : 'text-slate-500'}">
+                  ${runsBsb ? 'Varanasi / Banaras Halt' : 'Does Not Run Through Varanasi / Banaras'}
+                </span>
+                ${runsBsb ? `<span class="text-[11px] font-bold text-emerald-900">${esc(t.bsbStation || 'BSB / BNRS')}</span>` : ''}
+              </div>
+              ${runsBsb ? `
+                <div class="flex items-center gap-3 flex-wrap mt-1 text-[11px] text-slate-700">
+                  <span><b>Arr:</b> ${esc(t.bsbArr || '—')}</span>
+                  <span><b>Dep:</b> ${esc(t.bsbDep || '—')}</span>
+                  <span><b>Platform:</b> ${t.bsbPlatform ? 'PF ' + esc(t.bsbPlatform) : 'TBD'}</span>
+                </div>
+              ` : ''}
+            </div>
+
+            ${t.notes ? `<div class="text-[11px] text-slate-600">${esc(t.notes)}</div>` : ''}
+
+            ${mentions.length ? `
+              <div class="pt-1.5 border-t border-black/5 space-y-1">
+                <div class="text-[10px] font-bold uppercase tracking-wide text-slate-400">Referenced In App (${mentions.length})</div>
+                <div class="flex flex-wrap gap-1.5">
+                  ${mentions.map(h => `
+                    <button type="button" data-open-event="${esc(h.mod)}::${esc(h.id)}"
+                      class="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-white hover:bg-indigo-50 border border-slate-200 text-[11px] font-bold text-slate-700">
+                      <span>${esc(h.label)}${h.date ? ' • ' + fmtDateShort(h.date) : ''}</span>
+                      <i data-lucide="chevron-right" class="w-3 h-3"></i>
+                    </button>
+                  `).join('')}
+                </div>
+              </div>
+            ` : ''}
+          </div>
+        `;
+      }).join('') : `
+        <div class="bg-white rounded-2xl border border-dashed border-slate-300 p-6 text-center space-y-2">
+          <div class="text-xs text-slate-500">No trains found matching your search.</div>
+          ${editable ? `<button type="button" id="btnEmptyAddTrain" class="px-4 py-2 rounded-xl bg-sky-600 text-white text-xs font-bold">+ Add Train</button>` : ''}
+        </div>
+      `}
+    </div>
+  `;
+
+  bindEventCardClicks(root);
+  document.getElementById('btnTrainBack')?.addEventListener('click', () => {
+    const target = ui.trainReturnView || 'calendar';
+    ui.trainReturnView = null;
+    ui.focusedTrainNo = null;
+    activeView = target;
+    renderApp();
+  });
+  document.getElementById('btnAddTrain')?.addEventListener('click', () => openTrainModal(null));
+  document.getElementById('btnEmptyAddTrain')?.addEventListener('click', () => openTrainModal(null));
+  document.getElementById('trainSearchInput')?.addEventListener('input', e => { ui.trainSearch = e.target.value; ui.focusedTrainNo = null; renderTrainsView(root); lucide.createIcons(); });
+  root.querySelectorAll('[data-train-filter]').forEach(b => b.addEventListener('click', () => { ui.trainFilter = b.getAttribute('data-train-filter'); ui.focusedTrainNo = null; renderApp(); }));
+  root.querySelectorAll('[data-edit-train]').forEach(b => b.addEventListener('click', () => {
+    const tr = findTrainByNo(b.getAttribute('data-edit-train'));
+    if (tr) openTrainModal(tr);
+  }));
+}
+
+function openTrainModal(existing) {
+  const isEdit = !!existing;
+  const t = existing || {
+    trainNo: '', trainName: '', fromStation: '', startTime: '', toStation: '', endTime: '',
+    runsThroughBsb: 'Yes', bsbStation: 'Varanasi Jn (BSB)', bsbArr: '', bsbDep: '', bsbPlatform: '', daysOfRun: 'Daily', notes: ''
+  };
+  const body = `
+    <form id="trainForm" class="space-y-2.5 text-xs">
+      <div class="grid grid-cols-3 gap-2">
+        <div><label class="font-bold text-slate-600">Train No. *</label><input id="trNo" required ${isEdit ? 'readonly' : ''} value="${esc(t.trainNo)}" placeholder="12559" class="mt-1 w-full px-3 py-2 rounded-xl border border-slate-300 ${isEdit ? 'bg-slate-100' : ''}" /></div>
+        <div class="col-span-2"><label class="font-bold text-slate-600">Train Name *</label><input id="trName" required value="${esc(t.trainName)}" placeholder="Shiv Ganga SF Express" class="mt-1 w-full px-3 py-2 rounded-xl border border-slate-300" /></div>
+      </div>
+      <div class="grid grid-cols-2 gap-2">
+        <div><label class="font-bold text-slate-600">Starting Station</label><input id="trFrom" value="${esc(t.fromStation)}" placeholder="Banaras (BNRS)" class="mt-1 w-full px-3 py-2 rounded-xl border border-slate-300" /></div>
+        <div><label class="font-bold text-slate-600">Start Time (HH:MM)</label><input id="trStart" value="${esc(t.startTime)}" placeholder="22:15" class="mt-1 w-full px-3 py-2 rounded-xl border border-slate-300" /></div>
+      </div>
+      <div class="grid grid-cols-2 gap-2">
+        <div><label class="font-bold text-slate-600">Ending Station</label><input id="trTo" value="${esc(t.toStation)}" placeholder="New Delhi (NDLS)" class="mt-1 w-full px-3 py-2 rounded-xl border border-slate-300" /></div>
+        <div><label class="font-bold text-slate-600">End Time (HH:MM)</label><input id="trEnd" value="${esc(t.endTime)}" placeholder="08:30" class="mt-1 w-full px-3 py-2 rounded-xl border border-slate-300" /></div>
+      </div>
+      <div class="grid grid-cols-2 gap-2">
+        <div><label class="font-bold text-slate-600">Runs Through BSB/BNRS?</label>
+          <select id="trRunsBsb" class="mt-1 w-full px-3 py-2 rounded-xl border border-slate-300 bg-white">
+            <option value="Yes" ${t.runsThroughBsb === 'Yes' ? 'selected' : ''}>Yes</option>
+            <option value="No" ${t.runsThroughBsb === 'No' ? 'selected' : ''}>No</option>
+          </select>
+        </div>
+        <div><label class="font-bold text-slate-600">Varanasi / Banaras Station</label><input id="trBsbStn" value="${esc(t.bsbStation)}" placeholder="Varanasi Jn (BSB)" class="mt-1 w-full px-3 py-2 rounded-xl border border-slate-300" /></div>
+      </div>
+      <div class="grid grid-cols-3 gap-2">
+        <div><label class="font-bold text-slate-600">BSB/BNRS Arr</label><input id="trBsbArr" value="${esc(t.bsbArr)}" placeholder="Starts / 07:10" class="mt-1 w-full px-3 py-2 rounded-xl border border-slate-300" /></div>
+        <div><label class="font-bold text-slate-600">BSB/BNRS Dep</label><input id="trBsbDep" value="${esc(t.bsbDep)}" placeholder="20:50 / Ends" class="mt-1 w-full px-3 py-2 rounded-xl border border-slate-300" /></div>
+        <div><label class="font-bold text-slate-600">Platform No.</label><input id="trPf" value="${esc(t.bsbPlatform)}" placeholder="1" class="mt-1 w-full px-3 py-2 rounded-xl border border-slate-300" /></div>
+      </div>
+      <div><label class="font-bold text-slate-600">Days of Run</label><input id="trDays" value="${esc(t.daysOfRun)}" placeholder="Daily" class="mt-1 w-full px-3 py-2 rounded-xl border border-slate-300" /></div>
+      <div><label class="font-bold text-slate-600">Notes</label><textarea id="trNotes" rows="2" class="mt-1 w-full px-3 py-2 rounded-xl border border-slate-300">${esc(t.notes)}</textarea></div>
+      <button type="submit" class="w-full py-2.5 rounded-xl bg-sky-600 hover:bg-sky-700 text-white font-bold">${isEdit ? 'Save Train Details' : 'Add Train to Database'}</button>
+    </form>
+  `;
+  openModal(isEdit ? `Edit Train ${t.trainNo}` : 'Add Train to Database', 'Trains Database', body);
+  document.getElementById('trainForm')?.addEventListener('submit', e => {
+    e.preventDefault();
+    const rec = {
+      id: document.getElementById('trNo').value.trim(),
+      trainNo: document.getElementById('trNo').value.trim(),
+      trainName: document.getElementById('trName').value.trim(),
+      fromStation: document.getElementById('trFrom').value.trim(),
+      startTime: document.getElementById('trStart').value.trim(),
+      toStation: document.getElementById('trTo').value.trim(),
+      endTime: document.getElementById('trEnd').value.trim(),
+      runsThroughBsb: document.getElementById('trRunsBsb').value,
+      bsbStation: document.getElementById('trBsbStn').value.trim(),
+      bsbArr: document.getElementById('trBsbArr').value.trim(),
+      bsbDep: document.getElementById('trBsbDep').value.trim(),
+      bsbPlatform: document.getElementById('trPf').value.trim(),
+      daysOfRun: document.getElementById('trDays').value.trim(),
+      notes: document.getElementById('trNotes').value.trim()
+    };
+    const idx = (state.trains || []).findIndex(x => String(x.trainNo) === String(rec.trainNo));
+    if (idx >= 0) {
+      state.trains[idx] = rec;
+      postToGas({ action: 'updateRecord', module: 'trains', record: rec });
+    } else {
+      state.trains.push(rec);
+      postToGas({ action: 'addRecord', module: 'trains', record: rec });
+    }
+    saveLocalState();
+    closeModal();
+    showToast(idx >= 0 ? `Train ${rec.trainNo} updated & synced` : `Train ${rec.trainNo} added & synced`);
+    renderApp();
+  });
+}
+
 function renderMoreModulesView(root) {
   const permitted = getPermittedModules();
   root.innerHTML = `
@@ -2536,7 +3594,13 @@ function renderMoreModulesView(root) {
 // ==================== RENDER: CUSTOM MODULE VIEW ====================
 function renderCustomModuleView(root, mod) {
   const acc = getModuleAccent(mod.key);
+  const isPersist = !!mod.persistent;
   const rows = [...(state.customData[mod.key] || [])].sort((a, b) => {
+    if (isPersist) {
+      const aDone = a.status === 'Done' ? 1 : 0;
+      const bDone = b.status === 'Done' ? 1 : 0;
+      if (aDone !== bDone) return aDone - bDone;
+    }
     const dDiff = String(a.date || '').localeCompare(String(b.date || ''));
     if (dDiff !== 0) return dDiff;
     return parseTimeMinutes(a.startTime) - parseTimeMinutes(b.startTime);
@@ -2549,12 +3613,13 @@ function renderCustomModuleView(root, mod) {
     <div class="rounded-2xl border p-3.5 flex items-center justify-between gap-2"
       style="background:${acc.bg};border-color:${acc.border}">
       <div class="min-w-0">
-        <div class="flex items-center gap-2">
+        <div class="flex items-center gap-1.5 flex-wrap">
           <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background:${acc.dot}"></span>
           <div class="text-sm font-extrabold text-slate-900 truncate">${esc(mod.label)}</div>
           <span class="px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-white/80" style="color:${acc.text}">${rows.length}</span>
+          ${isPersist ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-100 text-indigo-700">Persistent</span>` : ''}
         </div>
-        <div class="text-xs text-slate-600 mt-0.5">${esc(mod.desc || 'Google Sheet tab: ' + mod.sheetName)}</div>
+        <div class="text-xs text-slate-600 mt-0.5">${esc(mod.desc || 'Google Sheet tab: ' + mod.sheetName)}${isPersist ? ' • Undated tasks repeat daily until Done' : ''}</div>
       </div>
       ${editable ? `<button type="button" id="btnAddCustomRow" class="px-3 py-1.5 rounded-xl text-white text-xs font-bold shrink-0 shadow-xs" style="background:${acc.dot}">+ Add</button>` : ''}
     </div>
@@ -2564,26 +3629,38 @@ function renderCustomModuleView(root, mod) {
         const sTime = fmtTime(r.startTime || '');
         const eTime = fmtTime(r.endTime || '');
         const dur = fmtDuration(sTime, eTime);
-        const hasRange = r.endDate && r.endDate !== r.date;
-        const dateLabel = hasRange ? `${fmtDateShort(r.date)} → ${fmtDateShort(r.endDate)} (${daysBetweenInclusive(r.date, r.endDate)}d)` : fmtDateShort(r.date);
+        const hasRange = r.date && r.endDate && r.endDate !== r.date;
+        const dateLabel = !r.date
+          ? (isPersist ? 'Repeats daily (no due date)' : 'No date')
+          : hasRange
+            ? `${fmtDateShort(r.date)} → ${fmtDateShort(r.endDate)} (${daysBetweenInclusive(r.date, r.endDate)}d)`
+            : fmtDateShort(r.date);
         const schedCount = getSchedulesFor(mod.key, r.id).length;
         const bellOn = hasReminder(mod.key, r.id);
         const isFocused = focusedId === r.id;
+        const isDone = r.status === 'Done';
         return `
           <div data-card-id="${esc(mod.key)}::${esc(r.id)}"
-            class="rounded-2xl border p-3.5 shadow-xs transition ${isFocused ? 'card-focus-highlight' : ''}"
+            class="rounded-2xl border p-3.5 shadow-xs transition ${isFocused ? 'card-focus-highlight' : ''} ${isDone && isPersist ? 'opacity-65' : ''}"
             style="background:${acc.bg};border-color:${acc.border};border-left:4px solid ${acc.dot}">
-            <div class="flex items-start justify-between gap-2">
+            <div class="flex items-start justify-between gap-2.5">
+              ${isPersist && editable ? `
+                <button type="button" data-toggle-item-done="${esc(mod.key)}::${esc(r.id)}" title="${isDone ? 'Mark Pending' : 'Mark Done'}"
+                  class="mt-0.5 w-5 h-5 rounded-md border-2 flex items-center justify-center shrink-0 transition ${isDone ? 'bg-emerald-500 border-emerald-500 text-white' : 'bg-white hover:bg-emerald-50'}"
+                  style="${isDone ? '' : 'border-color:' + acc.dot}">
+                  ${isDone ? '<i data-lucide="check" class="w-3 h-3"></i>' : ''}
+                </button>
+              ` : ''}
               <button type="button" data-open-event="${esc(mod.key)}::${esc(r.id)}" class="min-w-0 flex-1 text-left">
                 <div class="flex items-center gap-1.5 flex-wrap mb-1">
                   ${r.tag ? `<span class="px-2 py-0.5 rounded-md text-[10px] font-bold text-white" style="background:${acc.dot}">${esc(r.tag)}</span>` : ''}
                   <span class="text-[11px] font-bold" style="color:${acc.text}">${esc(dateLabel)}</span>
                   ${sTime ? `<span class="text-[11px] font-bold text-slate-700">• ${esc(sTime)}${eTime ? '–' + esc(eTime) : ''}${dur ? ' (' + esc(dur) + ')' : ''}</span>` : ''}
-                  ${r.status ? `<span class="px-1.5 py-0.5 rounded-md text-[10px] font-bold bg-white/80 text-slate-700 border border-slate-200">${esc(r.status)}</span>` : ''}
+                  ${r.status ? `<span class="px-1.5 py-0.5 rounded-md text-[10px] font-bold ${isDone ? 'bg-emerald-100 text-emerald-700 border-emerald-200' : 'bg-white/80 text-slate-700 border-slate-200'} border">${esc(r.status)}</span>` : ''}
                 </div>
-                <div class="text-sm font-extrabold text-slate-900">${esc(r.title)}</div>
-                ${r.venue ? `<div class="text-xs text-slate-600 mt-0.5 flex items-center gap-1"><i data-lucide="map-pin" class="w-3 h-3 shrink-0"></i><span>${esc(r.venue)}</span></div>` : ''}
-                ${r.notes ? `<div class="text-xs text-slate-600 mt-1 line-clamp-2">${esc(r.notes)}</div>` : ''}
+                <div class="text-sm font-extrabold ${isDone && isPersist ? 'line-through text-slate-500' : 'text-slate-900'}">${linkTrainsHtml(r.title)}</div>
+                ${r.venue ? `<div class="text-xs text-slate-600 mt-0.5 flex items-center gap-1"><i data-lucide="map-pin" class="w-3 h-3 shrink-0"></i><span>${linkTrainsHtml(r.venue)}</span></div>` : ''}
+                ${r.notes ? `<div class="text-xs text-slate-600 mt-1 line-clamp-2">${linkTrainsHtml(r.notes)}</div>` : ''}
                 <div class="flex items-center gap-1.5 flex-wrap mt-2">
                   ${schedCount ? `<span class="px-2 py-0.5 rounded-md text-[10px] font-bold bg-white/90 text-indigo-700 border border-indigo-200">${schedCount}-pt Programme</span>` : ''}
                   ${renderReadinessBadge(mod.key, r.id, r.date)}
@@ -2652,18 +3729,31 @@ function renderAdminView(root) {
         <button type="button" id="btnNewMod" class="px-3 py-1.5 rounded-xl bg-indigo-600 text-white text-xs font-bold">+ New Tab</button>
       </div>
       <div class="space-y-2">
-        ${state.modules.map(m => `
+        ${state.modules.map(m => {
+          const canBePersistent = m.key !== 'blw_calendar' && m.key !== 'staff';
+          return `
           <div class="bg-white rounded-2xl border border-slate-200 p-3.5 flex items-center justify-between gap-2">
             <div class="min-w-0">
-              <div class="text-sm font-bold text-slate-900">${esc(m.label)}</div>
+              <div class="flex items-center gap-1.5 flex-wrap">
+                <span class="text-sm font-bold text-slate-900">${esc(m.label)}</span>
+                ${m.persistent ? '<span class="px-1.5 py-0.5 rounded-md text-[10px] font-bold bg-indigo-100 text-indigo-700">Persistent</span>' : ''}
+              </div>
               <div class="text-xs text-slate-500">Sheet Tab: <b>${esc(m.sheetName)}</b></div>
             </div>
-            <button type="button" data-toggle-mod="${esc(m.key)}"
-              class="px-3 py-1 rounded-full text-xs font-bold ${m.active ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-100 text-slate-500'}">
-              ${m.active ? 'Active' : 'Hidden'}
-            </button>
+            <div class="flex items-center gap-1.5 shrink-0">
+              ${canBePersistent ? `
+                <button type="button" data-toggle-persistent="${esc(m.key)}" title="Undated items repeat daily until Done"
+                  class="px-2.5 py-1 rounded-full text-[11px] font-bold border transition ${m.persistent ? 'bg-indigo-600 text-white border-indigo-600' : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-indigo-50'}">
+                  ${m.persistent ? 'Persistent: On' : 'Persistent: Off'}
+                </button>
+              ` : ''}
+              <button type="button" data-toggle-mod="${esc(m.key)}"
+                class="px-3 py-1 rounded-full text-xs font-bold ${m.active ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-100 text-slate-500'}">
+                ${m.active ? 'Active' : 'Hidden'}
+              </button>
+            </div>
           </div>
-        `).join('')}
+        `; }).join('')}
       </div>
     ` : `
       <div class="bg-white rounded-2xl border border-slate-200 p-4 space-y-3">
@@ -2676,9 +3766,9 @@ function renderAdminView(root) {
         <div class="flex flex-wrap gap-2">
           <button type="button" id="btnSaveGasUrl" class="flex-1 py-2.5 px-3 rounded-xl bg-indigo-600 text-white text-xs font-bold">Save &amp; Sync</button>
           <button type="button" id="btnResetGasUrl" class="px-3 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold">Reset Default</button>
-          <button type="button" id="btnCopyGasCode" class="px-3 py-2.5 rounded-xl bg-slate-900 text-white text-xs font-bold flex items-center gap-1.5">
+          <div class="flex items-center gap-1.5"><button type="button" id="btnTestWriteSync" class="px-2.5 py-1.5 rounded-xl bg-emerald-600 text-white text-xs font-bold">Test Write Sync</button><button type="button" id="btnCopyGasCode" class="px-3 py-2.5 rounded-xl bg-slate-900 text-white text-xs font-bold flex items-center gap-1.5">
             <i data-lucide="copy" class="w-3.5 h-3.5"></i>Copy Code.gs
-          </button>
+          </button></div>
         </div>
         <p class="text-[11px] text-slate-500 leading-relaxed">
           This upgraded <b>Code.gs</b> verifies each user's username &amp; PIN on the server and returns <b>only</b> their permitted tabs plus matching <code>Action Checklists</code> rows.
@@ -2701,6 +3791,16 @@ function renderAdminView(root) {
     const m = state.modules.find(x => x.key === b.getAttribute('data-toggle-mod'));
     if (m) { m.active = !m.active; saveLocalState(); postToGas({ action: 'saveModule', module: m }); renderApp(); showToast(`${m.label} ${m.active ? 'enabled' : 'hidden'}`); }
   }));
+  root.querySelectorAll('[data-toggle-persistent]').forEach(b => b.addEventListener('click', () => {
+    const m = state.modules.find(x => x.key === b.getAttribute('data-toggle-persistent'));
+    if (m) {
+      m.persistent = !m.persistent;
+      saveLocalState();
+      postToGas({ action: 'saveModule', module: m });
+      renderApp();
+      showToast(`${m.label}: Persistent ${m.persistent ? 'ON (undated tasks repeat daily until Done)' : 'OFF'}`);
+    }
+  }));
   document.getElementById('btnSaveGasUrl')?.addEventListener('click', () => {
     setGasUrl(document.getElementById('gasUrlInput').value);
     renderApp();
@@ -2713,6 +3813,11 @@ function renderAdminView(root) {
     syncFromGas(true);
   });
   document.getElementById('btnCopyGasCode')?.addEventListener('click', () => copyText(getGasScriptCode(), 'Code.gs copied to clipboard!'));
+  document.getElementById('btnTestWriteSync')?.addEventListener('click', async () => {
+    const res = await postToGas({ action: 'pingWrite' });
+    if (res && res.ok && !res.unverified) showToast(`2-way sync verified (${res.gasVersion || 'OK'} • ${res.sheet || 'Connected'})`);
+    else if (res && res.unverified) showToast('Request sent (host over HTTPS to verify response)');
+  });
 }
 
 // ==================== MODALS: EVENT DETAIL & DYNAMIC CHECKLISTS ====================
@@ -2731,6 +3836,7 @@ function closeModal() {
 function findEventRecord(modKey, id) {
   if (modKey === 'meetings') return state.meetings.find(x => x.id === id);
   if (modKey === 'protocol') return state.protocol.find(x => x.id === id);
+  if (modKey === 'eq') return (state.eqRequests || []).find(x => x.id === id);
   if (modKey === 'nitya') return state.nitya.find(x => x.id === id);
   return (state.customData[modKey] || []).find(x => x.id === id);
 }
@@ -2742,8 +3848,8 @@ function openEventDetailModal(modKey, id) {
   const schedules = getSchedulesFor(modKey, id);
   const doneCount = tasks.filter(t => t.status === 'Done').length;
   const pct = tasks.length ? Math.round((doneCount / tasks.length) * 100) : 0;
-  const title = rec.title || rec.location || rec.category || id;
-  const date = rec.date || rec.eventDate || '';
+  const title = modKey === 'eq' ? (`${rec.trainNo || ''} ${rec.trainName || ''} • ${rec.passengers || rec.pnr || id}`).trim() : (rec.title || rec.location || rec.category || id);
+  const date = rec.date || rec.eventDate || rec.doj || '';
   const startT = fmtTime(rec.startTime || rec.time || '');
   const endT = fmtTime(rec.endTime || '');
   const dur = fmtDuration(startT, endT);
@@ -2768,8 +3874,51 @@ function openEventDetailModal(modKey, id) {
   if (rec.linkedRoom) detailFields.push({ label: 'Linked Room / OGH', val: rec.linkedRoom });
   if (rec.applicant) detailFields.push({ label: 'Referring Officer', val: rec.applicant });
   if (rec.subject) detailFields.push({ label: 'Subject', val: rec.subject });
+  if (modKey === 'eq') {
+    if (rec.pnr) detailFields.push({ label: 'PNR', val: rec.pnr });
+    if (rec.trainNo || rec.trainName) detailFields.push({ label: 'Train', val: `${rec.trainNo || ''} ${rec.trainName || ''}`.trim() });
+    if (rec.travelClass) detailFields.push({ label: 'Class', val: rec.travelClass });
+    if (rec.fromStation || rec.toStation) detailFields.push({ label: 'Route', val: `${rec.fromStation || ''} → ${rec.toStation || ''}` });
+    if (rec.passengers) detailFields.push({ label: 'Passenger(s)', val: `${rec.passengers} (${rec.totalPax || 1} pax)${rec.mobile ? ' • ' + rec.mobile : ''}` });
+    if (rec.referringOfficer) detailFields.push({ label: 'Referring Officer', val: rec.referringOfficer });
+    if (rec.authority) detailFields.push({ label: 'Addressed Authority', val: rec.authority });
+    if (rec.diaryNo) detailFields.push({ label: 'Diary No.', val: rec.diaryNo });
+    if (rec.dutyType) detailFields.push({ label: 'Duty Type', val: rec.dutyType });
+    const sch = computeEqSchedule(rec);
+    if (sch) {
+      detailFields.push({ label: 'Ideal Send EQ', val: `${fmtDateShort(sch.idealSendDate)} • ${sch.idealSendTime}${sch.holidayAdjusted ? ' (Adj. for ' + sch.holidayReason + ')' : ''}` });
+      detailFields.push({ label: 'EQ Cell Cutoff (RB OO 47/2025)', val: `${fmtDateShort(sch.cutoffDate)} • ${sch.cutoffTime}` });
+      detailFields.push({ label: 'Est. 1st Charting', val: `${fmtDateShort(sch.chartDate)} • ~${sch.chartTime} (${sch.chartRule})` });
+      detailFields.push({ label: 'Calendar Persistence', val: `Persistent ${fmtDateShort(sch.idealSendDate)} → ${fmtDateShort(rec.doj)} until Confirmed/Cancelled` });
+    }
+  }
 
+  const statusOptions = modKey === 'eq'
+    ? ['Pending','Sent to EQ Cell','Confirmed','Allotted','Regret','Cancelled']
+    : modKey === 'protocol'
+    ? ['Requested','Scheduled','Confirmed','Completed','Cancelled']
+    : modKey === 'nitya'
+    ? ['Pending','Done','Scheduled','Cancelled']
+    : ['Scheduled','Confirmed','Pending','Holiday','Completed','Done','Cancelled'];
+  const currentStatus = rec.status || 'Scheduled';
   const html = `
+    <!-- Quick Actions Bar: Status + Edit/Move Category + Reminder -->
+    ${editable ? `
+      <div class="flex items-center justify-between gap-2 flex-wrap p-2.5 rounded-2xl border bg-indigo-50/60 border-indigo-200/80">
+        <div class="flex items-center gap-1.5">
+          <span class="text-[10px] font-bold uppercase text-indigo-700">Status</span>
+          <select id="selModalQuickStatus" class="px-2 py-1 rounded-lg border border-indigo-200 bg-white text-xs font-bold text-slate-800">
+            ${(statusOptions.includes(currentStatus) ? statusOptions : [currentStatus, ...statusOptions]).map(st => `<option value="${esc(st)}" ${currentStatus === st ? 'selected' : ''}>${esc(st)}</option>`).join('')}
+          </select>
+        </div>
+        <button type="button" id="btnModalEditEvent"
+          class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-900 hover:bg-indigo-700 text-white text-[11px] font-bold transition">
+          <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
+          <span>Edit / Change Category</span>
+        </button>
+      </div>
+    ` : ''}
+
     <!-- Quick Reminder Bar -->
     <div class="flex items-center justify-between gap-2 p-2.5 rounded-2xl border ${bellOn ? 'bg-amber-50 border-amber-200' : 'bg-slate-50 border-slate-200'}">
       <div class="flex items-center gap-2 min-w-0">
@@ -2790,14 +3939,14 @@ function openEventDetailModal(modKey, id) {
         ${detailFields.map(f => `
           <div class="bg-white rounded-xl p-2 border border-slate-200/70">
             <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">${esc(f.label)}</div>
-            <div class="text-xs font-semibold text-slate-800 mt-0.5">${esc(f.val)}</div>
+            <div class="text-xs font-semibold text-slate-800 mt-0.5">${linkTrainsHtml(f.val)}</div>
           </div>
         `).join('') || '<div class="text-xs text-slate-500">No metadata recorded.</div>'}
       </div>
       ${(rec.remarks || rec.notes) ? `
         <div class="bg-white rounded-xl p-2.5 border border-slate-200/70">
           <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-0.5">Additional Notes / Reference</div>
-          <div class="text-xs text-slate-700 leading-relaxed whitespace-pre-line">${esc(rec.remarks || rec.notes)}</div>
+          <div class="text-xs text-slate-700 leading-relaxed whitespace-pre-line">${linkTrainsHtml(rec.remarks || rec.notes)}</div>
         </div>
       ` : ''}
     </div>
@@ -2931,6 +4080,25 @@ function openEventDetailModal(modKey, id) {
   openModal(title, `${modKey.toUpperCase()} • ${id}`, html);
 
   const body = document.getElementById('modalBody');
+  document.getElementById('selModalQuickStatus')?.addEventListener('change', e => {
+    rec.status = e.target.value;
+    saveLocalState();
+    postToGas({ action: 'updateRecord', module: modKey, record: rec });
+    showToast(`Status updated → ${rec.status} (synced)`);
+    openEventDetailModal(modKey, id);
+    renderApp();
+  });
+  document.getElementById('btnModalEditEvent')?.addEventListener('click', () => {
+    if (modKey === 'eq') openEqModal(rec);
+    else openEditEventModal(modKey, id);
+  });
+  body.querySelectorAll('[data-open-train]').forEach(el => {
+    el.addEventListener('click', e => {
+      e.stopPropagation();
+      e.preventDefault();
+      openTrainInDb(el.getAttribute('data-open-train'));
+    });
+  });
   document.getElementById('btnModalToggleBell')?.addEventListener('click', () => {
     toggleEventReminder(modKey, id, title);
     openEventDetailModal(modKey, id);
@@ -3028,6 +4196,185 @@ function openEventDetailModal(modKey, id) {
   });
 }
 
+// ==================== MODAL: EDIT EVENT & CHANGE CATEGORY ====================
+function openEditEventModal(modKey, id) {
+  const rec = findEventRecord(modKey, id);
+  if (!rec) return;
+  const movableMods = getPermittedModules().filter(m => m.key !== 'blw_calendar' && m.key !== 'staff' && canEdit(m.key));
+  const curTitle = rec.title || rec.location || '';
+  const curDate = rec.date || rec.eventDate || '';
+  const curEndDate = rec.endDate || '';
+  const curStart = fmtTime(rec.startTime || rec.time || '');
+  const curEnd = fmtTime(rec.endTime || '');
+  const curVenue = rec.venue || (modKey === 'protocol' ? '' : (rec.location || ''));
+  const curSubcat = rec.type || rec.category || rec.entryType || rec.tag || '';
+  const curStatus = rec.status || 'Scheduled';
+  const curNotes = rec.remarks || rec.notes || '';
+
+  openModal('Edit Event & Category', `Current: ${modKey.toUpperCase()} • ${id}`, `
+    <form id="editEventForm" class="space-y-2.5">
+      <div class="bg-indigo-50/70 border border-indigo-200 rounded-xl p-2.5">
+        <label class="block text-[10px] font-extrabold uppercase tracking-wider text-indigo-700 mb-1">Category / Module Tab</label>
+        <select name="targetMod" class="w-full px-3 py-2 rounded-xl border border-indigo-300 bg-white text-xs font-bold text-slate-900">
+          ${movableMods.map(m => `<option value="${esc(m.key)}" ${m.key === modKey ? 'selected' : ''}>${esc(m.label)} (${esc(m.sheetName)})</option>`).join('')}
+        </select>
+        <p class="text-[10px] text-indigo-700/80 mt-1">Changing this moves the event to the new Google Sheet tab and keeps its checklists &amp; minute-to-minute schedule linked.</p>
+      </div>
+
+      <div>
+        <label class="text-[10px] font-bold text-slate-500">Title / Venue Name *</label>
+        <input name="title" value="${esc(curTitle)}" required class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-semibold" />
+      </div>
+
+      <div class="grid grid-cols-2 gap-2">
+        <div>
+          <label class="text-[10px] font-bold text-slate-500">Sub-Category / Type / Tag</label>
+          <input name="subcat" value="${esc(curSubcat)}" placeholder="Meeting / Inspection / Vacation" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs" />
+        </div>
+        <div>
+          <label class="text-[10px] font-bold text-slate-500">Status</label>
+          <select name="status" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs">
+            ${['Scheduled','Confirmed','Pending','Requested','Holiday','Completed','Done','Cancelled'].map(st => `<option value="${st}" ${curStatus === st ? 'selected' : ''}>${st}</option>`).join('')}
+          </select>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-2 gap-2">
+        <div><label class="text-[10px] font-bold text-slate-500">Date ${isModulePersistent(modKey) ? '(blank = daily)' : ''}</label><input name="date" type="date" value="${esc(curDate)}" ${isModulePersistent(modKey) ? '' : 'required'} class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs" /></div>
+        <div><label class="text-[10px] font-bold text-slate-500">End Date (multi-day)</label><input name="endDate" type="date" value="${esc(curEndDate)}" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs" /></div>
+      </div>
+
+      <div class="grid grid-cols-2 gap-2">
+        <div><label class="text-[10px] font-bold text-slate-500">Start Time</label><input name="startTime" type="time" value="${esc(curStart)}" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs" /></div>
+        <div><label class="text-[10px] font-bold text-slate-500">End Time</label><input name="endTime" type="time" value="${esc(curEnd)}" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs" /></div>
+      </div>
+
+      <div>
+        <label class="text-[10px] font-bold text-slate-500">Venue / Location</label>
+        <input name="venue" value="${esc(curVenue)}" placeholder="Venue / Room / Location" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs" />
+      </div>
+
+      <div>
+        <label class="text-[10px] font-bold text-slate-500">Notes / Remarks</label>
+        <textarea name="notes" rows="2" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs">${esc(curNotes)}</textarea>
+      </div>
+
+      <div class="flex gap-2 pt-1">
+        <button type="button" id="btnCancelEditEvent" class="flex-1 py-2.5 rounded-xl border border-slate-300 bg-white text-slate-700 text-xs font-bold">Back</button>
+        <button type="submit" class="flex-2 px-5 py-2.5 rounded-xl bg-indigo-600 text-white text-xs font-bold shadow-sm">Save &amp; Sync</button>
+      </div>
+    </form>
+  `);
+
+  document.getElementById('btnCancelEditEvent')?.addEventListener('click', () => openEventDetailModal(modKey, id));
+
+  document.getElementById('editEventForm')?.addEventListener('submit', e => {
+    e.preventDefault();
+    const obj = Object.fromEntries(new FormData(e.target).entries());
+    const newMod = obj.targetMod || modKey;
+    const titleVal = obj.title.trim();
+    const dateVal = obj.date;
+    const endDateVal = (obj.endDate && obj.endDate >= dateVal) ? obj.endDate : '';
+    const startVal = obj.startTime || '';
+    const endVal = obj.endTime || '';
+    const venueVal = obj.venue.trim();
+    const subVal = obj.subcat.trim();
+    const statusVal = obj.status || 'Scheduled';
+    const notesVal = obj.notes.trim();
+
+    if (newMod === modKey) {
+      // In-place update preserving extra module-specific columns
+      if (modKey === 'meetings') {
+        rec.title = titleVal; rec.type = subVal || rec.type || 'Meeting'; rec.date = dateVal;
+        rec.startTime = startVal; rec.endTime = endVal; rec.venue = venueVal;
+        rec.status = statusVal; rec.remarks = notesVal;
+      } else if (modKey === 'protocol') {
+        rec.location = titleVal; rec.category = subVal || rec.category || 'Protocol'; rec.eventDate = dateVal;
+        rec.startTime = startVal; rec.endTime = endVal; rec.status = statusVal; rec.remarks = notesVal;
+      } else if (modKey === 'nitya') {
+        rec.title = titleVal; rec.entryType = subVal || rec.entryType || 'School Event'; rec.date = dateVal;
+        rec.time = startVal; rec.location = venueVal; rec.status = statusVal; rec.notes = notesVal;
+      } else {
+        rec.title = titleVal; rec.date = dateVal; rec.endDate = endDateVal;
+        rec.startTime = startVal; rec.endTime = endVal; rec.venue = venueVal;
+        rec.tag = subVal; rec.status = statusVal; rec.notes = notesVal;
+      }
+      saveLocalState();
+      postToGas({ action: 'updateRecord', module: modKey, record: rec });
+      showToast('Event updated & synced!');
+      renderApp();
+      openEventDetailModal(modKey, id);
+      return;
+    }
+
+    // Move across modules: build record in target module schema, migrate checklists/schedules/reminders
+    let newRec;
+    if (newMod === 'meetings') {
+      newRec = {
+        id: nextSeqId('EVT-2026', state.meetings), type: subVal || 'Meeting', title: titleVal,
+        date: dateVal, startTime: startVal, endTime: endVal, venue: venueVal,
+        organizer: rec.organizer || '', vip: rec.vip || '', attendees: rec.attendees || '',
+        agenda: rec.agenda || '', status: statusVal, source: rec.source || 'App', remarks: notesVal
+      };
+      state.meetings.push(newRec);
+    } else if (newMod === 'protocol') {
+      newRec = {
+        id: nextSeqId('PROT-2026', state.protocol), category: subVal || 'VIP Itinerary', eventDate: dateVal,
+        startTime: startVal, endTime: endVal, location: titleVal, visitors: rec.visitors || venueVal || titleVal,
+        totalPersons: rec.totalPersons || 1, linkedRoom: rec.linkedRoom || '',
+        status: statusVal, source: rec.source || 'App', remarks: notesVal
+      };
+      state.protocol.push(newRec);
+    } else if (newMod === 'nitya') {
+      newRec = {
+        id: nextSeqId('NTY-2026', state.nitya), entryType: subVal || 'School Event', title: titleVal,
+        subject: rec.subject || '', date: dateVal, time: startVal, priority: rec.priority || 'Normal',
+        status: statusVal, location: venueVal, source: rec.source || 'App', notes: notesVal
+      };
+      state.nitya.push(newRec);
+    } else {
+      if (!state.customData[newMod]) state.customData[newMod] = [];
+      newRec = {
+        id: nextSeqId('CST-2026', state.customData[newMod]), title: titleVal, date: dateVal,
+        endDate: endDateVal, startTime: startVal, endTime: endVal, venue: venueVal,
+        tag: subVal, status: statusVal, notes: notesVal
+      };
+      state.customData[newMod].push(newRec);
+    }
+
+    // Remove from old module
+    if (modKey === 'meetings') state.meetings = state.meetings.filter(x => x.id !== id);
+    else if (modKey === 'protocol') state.protocol = state.protocol.filter(x => x.id !== id);
+    else if (modKey === 'nitya') state.nitya = state.nitya.filter(x => x.id !== id);
+    else state.customData[modKey] = (state.customData[modKey] || []).filter(x => x.id !== id);
+
+    // Migrate checklists, schedules, and pinned reminders
+    state.checklists.forEach(t => {
+      if (t.parentModule === modKey && t.parentId === id) {
+        t.parentModule = newMod; t.parentId = newRec.id; t.parentTitle = titleVal;
+      }
+    });
+    (state.schedules || []).forEach(s => {
+      if (s.parentModule === modKey && s.parentId === id) {
+        s.parentModule = newMod; s.parentId = newRec.id; s.parentTitle = titleVal;
+      }
+    });
+    const oldRemKey = getReminderKey(modKey, id);
+    if (reminders.items[oldRemKey]) {
+      reminders.items[getReminderKey(newMod, newRec.id)] = reminders.items[oldRemKey];
+      delete reminders.items[oldRemKey];
+      saveReminders();
+    }
+
+    saveLocalState();
+    postToGas({ action: 'moveRecord', fromModule: modKey, fromId: id, toModule: newMod, record: newRec });
+    const targetModObj = state.modules.find(m => m.key === newMod);
+    showToast(`Moved to ${targetModObj ? targetModObj.label : newMod} & synced!`);
+    renderApp();
+    openEventDetailModal(newMod, newRec.id);
+  });
+}
+
 // ==================== MODAL: ADD NEW RECORD ====================
 function openAddRecordModal(defaultMod) {
   const editableMods = getPermittedModules().filter(m => m.key !== 'blw_calendar' && canEdit(m.key));
@@ -3087,6 +4434,7 @@ function openAddRecordModal(defaultMod) {
       `;
     }
     if (modKey === 'nitya') {
+      const nPersist = isModulePersistent('nitya');
       return `
         <div class="grid grid-cols-2 gap-2">
           <select name="entryType" class="px-3 py-2 rounded-xl border border-slate-300 text-xs"><option>Homework</option><option>School Event</option><option>Competition</option><option>Exam</option><option>PTM</option><option>School Holiday</option></select>
@@ -3094,17 +4442,18 @@ function openAddRecordModal(defaultMod) {
         </div>
         <input name="title" required placeholder="Title (e.g. Maths Worksheet / Fancy Dress) *" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs" />
         <div class="grid grid-cols-2 gap-2">
-          <input name="date" type="date" value="${presetDate}" required class="px-3 py-2 rounded-xl border border-slate-300 text-xs" />
-          <select name="priority" class="px-3 py-2 rounded-xl border border-slate-300 text-xs"><option>Normal</option><option>High</option></select>
+          <div><label class="text-[10px] text-slate-500">${nPersist ? 'Due Date (blank = daily)' : 'Date *'}</label><input name="date" type="date" value="${nPersist ? '' : presetDate}" ${nPersist ? '' : 'required'} class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs" /></div>
+          <div><label class="text-[10px] text-slate-500">Priority</label><select name="priority" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs"><option>Normal</option><option>High</option></select></div>
         </div>
         <textarea name="notes" rows="2" placeholder="Details / Dress or material needed" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs"></textarea>
       `;
     }
+    const isPersist = isModulePersistent(modKey);
     return `
       <input name="title" required placeholder="Title *" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs" />
       <div class="grid grid-cols-2 gap-2">
-        <div><label class="text-[10px] text-slate-500">Start Date *</label><input name="date" type="date" value="${presetDate}" required class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs" /></div>
-        <div><label class="text-[10px] text-slate-500">End Date (optional)</label><input name="endDate" type="date" value="${presetDate}" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs" /></div>
+        <div><label class="text-[10px] text-slate-500">${isPersist ? 'Due Date (blank = daily)' : 'Start Date *'}</label><input name="date" type="date" value="${isPersist ? '' : presetDate}" ${isPersist ? '' : 'required'} class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs" /></div>
+        <div><label class="text-[10px] text-slate-500">End Date (optional)</label><input name="endDate" type="date" value="${isPersist ? '' : presetDate}" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs" /></div>
       </div>
       <div class="grid grid-cols-2 gap-2">
         <div><label class="text-[10px] text-slate-500">Start Time (optional)</label><input name="startTime" type="time" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs" /></div>
@@ -3112,8 +4461,10 @@ function openAddRecordModal(defaultMod) {
       </div>
       <input name="venue" placeholder="Venue / Location (optional)" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs" />
       <div class="grid grid-cols-2 gap-2">
-        <input name="tag" placeholder="Category / Tag (e.g. Official, Vacation)" class="px-3 py-2 rounded-xl border border-slate-300 text-xs" />
-        <select name="status" class="px-3 py-2 rounded-xl border border-slate-300 text-xs"><option>Scheduled</option><option>Confirmed</option><option>Pending</option><option>Holiday</option><option>Done</option></select>
+        <input name="tag" placeholder="Category / Tag (e.g. Official, Task)" class="px-3 py-2 rounded-xl border border-slate-300 text-xs" />
+        <select name="status" class="px-3 py-2 rounded-xl border border-slate-300 text-xs">
+          ${isPersist ? '<option selected>Pending</option><option>Scheduled</option><option>Confirmed</option><option>Done</option>' : '<option>Scheduled</option><option>Confirmed</option><option>Pending</option><option>Holiday</option><option>Done</option>'}
+        </select>
       </div>
       <textarea name="notes" rows="2" placeholder="Details / Notes" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs"></textarea>
     `;
@@ -3308,9 +4659,13 @@ function openUserModal(existing) {
 function openModuleModal() {
   openModal('Add Future Custom Tab', 'Automatically creates a tab in Google Sheets via GAS', `
     <form id="modForm" class="space-y-3">
-      <input name="label" required placeholder="Tab Display Label (e.g. Parliament Qs, Vehicle Roster) *" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs" />
+      <input name="label" required placeholder="Tab Display Label (e.g. My Tasks, Parliament Qs) *" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs" />
       <input name="sheetName" required placeholder="Google Sheet Tab Name *" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs" />
       <input name="desc" placeholder="Short description" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs" />
+      <label class="flex items-start gap-2 p-2.5 rounded-xl bg-indigo-50/70 border border-indigo-200 text-xs text-indigo-900 cursor-pointer">
+        <input type="checkbox" name="persistent" class="mt-0.5" />
+        <span><b>Persistent Task Category</b> — undated items repeat every day until checked Done; items with a Due Date appear only on that date.</span>
+      </label>
       <button type="submit" class="w-full py-3 rounded-xl bg-indigo-600 text-white text-xs font-bold">Create Tab</button>
     </form>
   `);
@@ -3319,7 +4674,7 @@ function openModuleModal() {
     const fd = new FormData(e.target);
     const label = fd.get('label').trim();
     const key = label.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '') || ('tab_' + Date.now());
-    const mod = { key, label, sheetName: fd.get('sheetName').trim(), icon: 'folder', active: true, color: 'slate', desc: fd.get('desc').trim() };
+    const mod = { key, label, sheetName: fd.get('sheetName').trim(), icon: 'folder', active: true, persistent: fd.get('persistent') === 'on', color: 'slate', desc: fd.get('desc').trim() };
     state.modules.push(mod);
     state.customData[key] = [];
     saveLocalState();
@@ -3332,6 +4687,15 @@ function openModuleModal() {
 
 // ==================== SHARED BINDERS & CLIPBOARD ====================
 function bindEventCardClicks(root) {
+  root.querySelectorAll('[data-open-train]').forEach(el => {
+    const go = e => {
+      e.stopPropagation();
+      e.preventDefault();
+      openTrainInDb(el.getAttribute('data-open-train'));
+    };
+    el.addEventListener('click', go);
+    el.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') go(e); });
+  });
   root.querySelectorAll('[data-open-event]').forEach(btn => {
     btn.addEventListener('click', () => {
       const [modKey, id] = btn.getAttribute('data-open-event').split('::');
@@ -3349,6 +4713,20 @@ function bindEventCardClicks(root) {
       e.stopPropagation();
       const parts = btn.getAttribute('data-toggle-bell').split('::');
       toggleEventReminder(parts[0], parts[1], parts.slice(2).join('::'));
+    });
+  });
+  root.querySelectorAll('[data-toggle-item-done]').forEach(btn => {
+    btn.addEventListener('click', e => {
+      e.stopPropagation();
+      const [modKey, id] = btn.getAttribute('data-toggle-item-done').split('::');
+      const rec = findEventRecord(modKey, id);
+      if (!rec || !canEdit(modKey)) return;
+      rec.status = rec.status === 'Done' ? 'Pending' : 'Done';
+      saveLocalState();
+      if (modKey === 'nitya') postToGas({ action: 'updateNityaStatus', id: rec.id, status: rec.status });
+      else postToGas({ action: 'updateRecord', module: modKey, record: rec });
+      showToast(rec.status === 'Done' ? 'Marked Done — removed from calendar!' : 'Moved back to Pending');
+      renderApp();
     });
   });
 }
@@ -3418,12 +4796,17 @@ function doGet(e) {
   }));
   const allSchedules = readSchedules_(ss);
 
+  const protocolRows = can('protocol') ? readProtocol_(ss) : [];
   const payload = {
+    gasVersion: 'v9',
     users: isAdmin ? users : [me],
     modules: modules,
     staff: can('staff') ? readStaff_(ss) : [],
     meetings: can('meetings') ? readMeetings_(ss) : [],
-    protocol: can('protocol') ? readProtocol_(ss) : [],
+    protocol: protocolRows,
+    eqRequests: can('eq') ? readEqRequests_(ss) : [],
+    trains: can('trains') ? readTrains_(ss) : [],
+    rooms: can('protocol') ? readLinkedRooms_(ss, protocolRows) : [],
     blwHolidays: can('blw_calendar') ? readBlwHolidays_(ss) : [],
     nitya: can('nitya') ? readNitya_(ss) : [],
     checklists: allChecklists.filter(t => can(t.parentModule)),
@@ -3432,7 +4815,7 @@ function doGet(e) {
   };
 
   modules.forEach(m => {
-    if (['staff','meetings','protocol','blw_calendar','nitya'].indexOf(m.key) === -1 && can(m.key)) {
+    if (['staff','meetings','protocol','blw_calendar','nitya','eq','trains'].indexOf(m.key) === -1 && can(m.key)) {
       payload.customData[m.key] = readSheetObjects_(ss, m.sheetName).map(r => ({
         id: r['ID'] || '',
         title: r['Title'] || '',
@@ -3451,14 +4834,17 @@ function doGet(e) {
 }
 
 function doPost(e) {
+  try {
   const ss = SpreadsheetApp.openById(SHEET_ID);
-  const body = JSON.parse(e.postData.contents || '{}');
+  const body = JSON.parse((e && e.postData && e.postData.contents) || '{}');
   const users = readUsers_(ss);
   const auth = body.auth || {};
   const me = users.find(u => u.active && u.username.toLowerCase() === String(auth.username || '').toLowerCase() && String(u.pin) === String(auth.pin || ''));
-  if (!me) return jsonOut_({ error: 'Unauthorized' });
+  if (!me) return jsonOut_({ ok: false, error: 'Unauthorized' });
 
-  if (body.action === 'upsertChecklist') {
+  if (body.action === 'pingWrite') {
+    return jsonOut_({ ok: true, gasVersion: 'v9', sheet: ss.getName() });
+  } else if (body.action === 'upsertChecklist') {
     const sh = ss.getSheetByName('Action Checklists');
     const t = body.task;
     upsertById_(sh, 1, t.id, [t.id, t.parentModule, t.parentId, t.parentTitle, t.taskText, t.assignedTo, t.dueDate, t.status, t.notes]);
@@ -3485,7 +4871,7 @@ function doPost(e) {
   } else if (body.action === 'saveModule' && me.role === 'Admin') {
     const sh = ss.getSheetByName('App Modules');
     const m = body.module;
-    upsertById_(sh, 1, m.key, [m.key, m.label, m.sheetName, m.icon || 'folder', m.active ? 'Yes' : 'No', m.desc || '']);
+    upsertById_(sh, 1, m.key, [m.key, m.label, m.sheetName, m.icon || 'folder', m.active ? 'Yes' : 'No', m.desc || '', m.persistent ? 'Yes' : 'No']);
     if (!ss.getSheetByName(m.sheetName)) {
       const ns = ss.insertSheet(m.sheetName);
       ns.appendRow(['ID', 'Title', 'Date', 'End Date', 'Start Time', 'End Time', 'Venue / Location', 'Category / Tag', 'Status', 'Notes']);
@@ -3493,27 +4879,69 @@ function doPost(e) {
     }
   } else if (body.action === 'addRecord') {
     appendModuleRecord_(ss, body.module, body.record);
+  } else if (body.action === 'updateRecord') {
+    upsertModuleRecord_(ss, body.module, body.record);
+  } else if (body.action === 'moveRecord') {
+    moveModuleRecord_(ss, body.fromModule, body.fromId, body.toModule, body.record);
+  } else {
+    return jsonOut_({ ok: false, error: 'Unknown action: ' + body.action });
   }
-  return jsonOut_({ ok: true });
+  return jsonOut_({ ok: true, gasVersion: 'v9', action: body.action });
+  } catch (err) {
+    return jsonOut_({ ok: false, error: String(err) });
+  }
+}
+
+function getModuleSheet_(ss, mod, createIfMissing) {
+  const coreMap = { staff: 'Staff Leave & Duty', meetings: 'Meetings & Events', protocol: 'Protocol Requests', eq: 'EQ Requests', trains: 'Trains Database', nitya: 'Nitya' };
+  if (coreMap[mod]) return ss.getSheetByName(coreMap[mod]);
+  const m = readModules_(ss).find(x => x.key === mod);
+  if (!m) return null;
+  let sh = ss.getSheetByName(m.sheetName);
+  if (!sh && createIfMissing) {
+    sh = ss.insertSheet(m.sheetName);
+    sh.appendRow(['ID', 'Title', 'Date', 'End Date', 'Start Time', 'End Time', 'Venue / Location', 'Category / Tag', 'Status', 'Notes']);
+    sh.setFrozenRows(1);
+  }
+  return sh;
+}
+
+function recordToRow_(mod, r) {
+  if (mod === 'staff') return [r.id || '', r.staffName || '', r.designation || '', r.category || '', r.subtype || '', r.dateFrom || '', r.dateTo || '', r.durationDays || 1, r.gmInformed || '', r.status || '', r.substitute || '', r.receivedAt || '', r.source || '', r.remarks || ''];
+  if (mod === 'meetings') return [r.id || '', r.type || '', r.title || '', r.date || '', "'" + (r.startTime || ''), "'" + (r.endTime || ''), r.venue || '', r.organizer || '', r.vip || '', r.attendees || '', r.agenda || '', r.status || '', r.source || '', r.remarks || ''];
+  if (mod === 'protocol') return [r.id || '', r.category || '', r.eventDate || '', "'" + (r.startTime || ''), "'" + (r.endTime || ''), r.location || '', r.visitors || '', r.totalPersons || 1, r.applicant || '', r.applicantDesig || '', r.applicantMobile || '', r.email || '', r.roomRequired || '', r.linkedRoom || '', r.status || '', r.assignedTo || '', r.receivedAt || '', r.source || '', r.remarks || ''];
+  if (mod === 'eq') return [r.id || '', "'" + (r.pnr || ''), "'" + (r.trainNo || ''), r.trainName || '', r.doj || '', r.travelClass || '', r.fromStation || '', r.toStation || '', r.passengers || '', r.totalPax || 1, "'" + (r.mobile || ''), r.referringOfficer || '', r.authority || '', r.diaryNo || '', r.dutyType || 'On Duty', r.status || 'Pending', r.remarks || ''];
+  if (mod === 'trains') return ["'" + (r.trainNo || r.id || ''), r.trainName || '', r.fromStation || '', "'" + (r.startTime || ''), r.toStation || '', "'" + (r.endTime || ''), r.runsThroughBsb || 'Yes', r.bsbStation || '', "'" + (r.bsbArr || ''), "'" + (r.bsbDep || ''), "'" + (r.bsbPlatform || ''), r.daysOfRun || '', r.notes || ''];
+  if (mod === 'nitya') return [r.id || '', r.entryType || '', r.title || '', r.subject || '', r.date || '', "'" + (r.time || ''), r.priority || 'Normal', r.status || 'Pending', r.location || '', r.source || '', r.notes || ''];
+  return [r.id || '', r.title || '', r.date || '', r.endDate || '', "'" + (r.startTime || ''), "'" + (r.endTime || ''), r.venue || '', r.tag || '', r.status || '', r.notes || ''];
 }
 
 function appendModuleRecord_(ss, mod, r) {
-  if (mod === 'staff') ss.getSheetByName('Staff Leave & Duty').appendRow([r.id, r.staffName, r.designation, r.category, r.subtype, r.dateFrom, r.dateTo, r.durationDays, r.gmInformed, r.status, r.substitute, r.receivedAt, r.source, r.remarks]);
-  else if (mod === 'meetings') ss.getSheetByName('Meetings & Events').appendRow([r.id, r.type, r.title, r.date, r.startTime, '', r.venue, r.organizer, '', '', '', r.status, r.source, r.remarks]);
-  else if (mod === 'protocol') ss.getSheetByName('Protocol Requests').appendRow([r.id, r.category, r.eventDate, r.startTime, '', r.location, r.visitors, r.totalPersons, '', '', '', '', '', r.linkedRoom, r.status, '', '', r.source, r.remarks]);
-  else if (mod === 'nitya') ss.getSheetByName('Nitya').appendRow([r.id, r.entryType, r.title, r.subject, r.date, r.time, r.priority, r.status, r.location, r.source, r.notes]);
-  else {
-    const m = readModules_(ss).find(x => x.key === mod);
-    if (m) {
-      let sh = ss.getSheetByName(m.sheetName);
-      if (!sh) {
-        sh = ss.insertSheet(m.sheetName);
-        sh.appendRow(['ID', 'Title', 'Date', 'End Date', 'Start Time', 'End Time', 'Venue / Location', 'Category / Tag', 'Status', 'Notes']);
-        sh.setFrozenRows(1);
+  const sh = getModuleSheet_(ss, mod, true);
+  if (sh) sh.appendRow(recordToRow_(mod, r));
+}
+
+function upsertModuleRecord_(ss, mod, r) {
+  const sh = getModuleSheet_(ss, mod, true);
+  const keyVal = mod === 'trains' ? (r.trainNo || r.id) : r.id;
+  if (sh) upsertById_(sh, 1, keyVal, recordToRow_(mod, r));
+}
+
+function moveModuleRecord_(ss, fromMod, fromId, toMod, newRec) {
+  const fromSh = getModuleSheet_(ss, fromMod, false);
+  if (fromSh) deleteById_(fromSh, 1, fromId);
+  appendModuleRecord_(ss, toMod, newRec);
+  const newTitle = newRec.title || newRec.location || '';
+  ['Action Checklists', 'Event Schedules'].forEach(tab => {
+    const sh = ss.getSheetByName(tab);
+    if (!sh || sh.getLastRow() < 2) return;
+    const vals = sh.getDataRange().getValues();
+    for (let i = 1; i < vals.length; i++) {
+      if (String(vals[i][1]) === String(fromMod) && String(vals[i][2]) === String(fromId)) {
+        sh.getRange(i + 1, 2, 1, 3).setValues([[toMod, newRec.id, newTitle]]);
       }
-      sh.appendRow([r.id || '', r.title || '', r.date || '', r.endDate || '', "'" + (r.startTime || ''), "'" + (r.endTime || ''), r.venue || '', r.tag || '', r.status || '', r.notes || '']);
     }
-  }
+  });
 }
 
 function upsertById_(sh, idCol, idVal, rowArr) {
@@ -3552,7 +4980,8 @@ function readUsers_(ss) {
 function readModules_(ss) {
   return readSheetObjects_(ss, 'App Modules').map(r => ({
     key: r['Module Key'], label: r['Display Label'], sheetName: r['Sheet Tab Name'],
-    icon: r['Icon'] || 'folder', active: String(r['Active']) === 'Yes', desc: r['Description'] || ''
+    icon: r['Icon'] || 'folder', active: String(r['Active']) === 'Yes', desc: r['Description'] || '',
+    persistent: String(r['Persistent'] || '').toLowerCase() === 'yes'
   }));
 }
 
@@ -3584,6 +5013,132 @@ function readProtocol_(ss) {
     applicant: r['Applicant / Referring Officer'] || '', assignedStaff: r['Assigned Staff / Nodal Officer'] || '',
     linkedRoom: r['Linked Room / OGH Ref'], status: r['Status'], source: r['Source / Channel'], remarks: r['Remarks / Itinerary Details']
   }));
+}
+
+function readEqRequests_(ss) {
+  return readSheetObjects_(ss, 'EQ Requests').map(r => ({
+    id: String(r['EQ ID'] || ''), pnr: String(r['PNR'] || ''), trainNo: String(r['Train No.'] || ''),
+    trainName: String(r['Train Name'] || ''), doj: fmtIso_(r['Date of Journey']),
+    travelClass: String(r['Class'] || ''), fromStation: String(r['From Station'] || ''),
+    toStation: String(r['To Station'] || ''), passengers: String(r['Passenger Name(s)'] || ''),
+    totalPax: Number(r['Total Pax'] || 1), mobile: String(r['Mobile'] || ''),
+    referringOfficer: String(r['Referring Officer / Quota'] || ''), authority: String(r['Addressed Authority'] || ''),
+    diaryNo: String(r['Diary No.'] || ''), dutyType: String(r['On Duty / Personal'] || 'On Duty'),
+    status: String(r['Status'] || 'Pending'), remarks: String(r['Remarks'] || '')
+  })).filter(x => x.id || x.pnr);
+}
+
+function readTrains_(ss) {
+  return readSheetObjects_(ss, 'Trains Database').map(r => ({
+    id: String(r['Train No.'] || ''), trainNo: String(r['Train No.'] || ''), trainName: String(r['Train Name'] || ''),
+    fromStation: String(r['From Station'] || ''), startTime: fmtTime_(r['Start Time']),
+    toStation: String(r['To Station'] || ''), endTime: fmtTime_(r['End Time']),
+    runsThroughBsb: String(r['Runs Through BSB/BNRS'] || 'Yes'), bsbStation: String(r['BSB/BNRS Station'] || ''),
+    bsbArr: fmtTime_(r['BSB/BNRS Arrival']), bsbDep: fmtTime_(r['BSB/BNRS Departure']),
+    bsbPlatform: String(r['BSB/BNRS Platform'] || ''), daysOfRun: String(r['Days of Run'] || ''),
+    notes: String(r['Notes'] || '')
+  })).filter(x => x.trainNo);
+}
+
+function extractRoomTokens_(str) {
+  const m = String(str || '').toUpperCase().match(/\b(?:OGH|ORH)[-\s]?\d+[A-Z]?\b/g);
+  return m ? Array.from(new Set(m.map(x => x.replace(/\s+/g, '-')))) : [];
+}
+
+function normNameTokens_(str) {
+  const stop = { shri:1, smt:1, mr:1, mrs:1, ms:1, dr:1, col:1, retd:1, rtd:1, family:1, and:1, ex:1, ias:1, irs:1, irts:1, irsee:1, irsme:1, irss:1, gm:1, blw:1, cmd:1, officer:1 };
+  return String(str || '').toLowerCase().replace(/[^a-z\s]/g, ' ').split(/\s+/).filter(w => w.length >= 3 && !stop[w]);
+}
+
+function readLinkedRooms_(ss, protocolRows) {
+  if (!protocolRows || !protocolRows.length) return [];
+  const protMeta = protocolRows.map(p => ({
+    id: p.id,
+    eventDate: p.eventDate || '',
+    roomTokens: extractRoomTokens_(p.linkedRoom),
+    nameTokens: normNameTokens_((p.visitors || '') + ' ' + (p.linkedRoom || ''))
+  })).filter(pm => pm.roomTokens.length || pm.nameTokens.length >= 2);
+  if (!protMeta.length) return [];
+
+  const matched = [];
+  const seen = {};
+
+  function matchBooking(roomId, building, guest, fromIso, toIso, status, ref, source) {
+    const bRoomTokens = extractRoomTokens_(roomId);
+    const bNameTokens = normNameTokens_(guest);
+    const hitProtIds = [];
+    protMeta.forEach(pm => {
+      const roomHit = pm.roomTokens.length && bRoomTokens.some(t => pm.roomTokens.indexOf(t) >= 0);
+      let nameHit = false;
+      if (!roomHit && pm.nameTokens.length >= 2 && bNameTokens.length >= 2) {
+        const common = pm.nameTokens.filter(w => bNameTokens.indexOf(w) >= 0);
+        if (common.length >= 2) {
+          if (!pm.eventDate || !fromIso) {
+            nameHit = true;
+          } else {
+            const dEvt = new Date(pm.eventDate + 'T00:00:00').getTime();
+            const dFrom = new Date(fromIso + 'T00:00:00').getTime() - 2 * 86400000;
+            const dTo = new Date((toIso || fromIso) + 'T00:00:00').getTime() + 2 * 86400000;
+            if (!isNaN(dEvt) && !isNaN(dFrom) && !isNaN(dTo) && dEvt >= dFrom && dEvt <= dTo) nameHit = true;
+          }
+        }
+      }
+      if (roomHit || nameHit) hitProtIds.push(pm.id);
+    });
+    if (!hitProtIds.length) return;
+    const dedupKey = [roomId, guest, fromIso, toIso].join('|').toLowerCase();
+    if (seen[dedupKey]) return;
+    seen[dedupKey] = true;
+    matched.push({
+      id: roomId || (building || 'OGH'),
+      building: building || (String(roomId || '').toUpperCase().indexOf('ORH') >= 0 ? 'ORH' : 'OGH'),
+      guest: guest || '',
+      from: fromIso || '',
+      to: toIso || '',
+      status: status || 'Booked',
+      ref: ref || '',
+      source: source,
+      protocolIds: hitProtIds
+    });
+  }
+
+  readSheetObjects_(ss, 'Sheet1').forEach(r => {
+    const status = String(r['Status'] || '').trim();
+    if (/cancel|reject/i.test(status)) return;
+    const roomId = String(r['Allotted Rooms'] || '').trim();
+    const guest = String(r['Name of Guest'] || '').trim();
+    if (!roomId && !guest) return;
+    matchBooking(
+      roomId || String(r['OGH / ORH'] || 'OGH').trim(),
+      String(r['OGH / ORH'] || 'OGH').trim(),
+      guest,
+      fmtIso_(r['Date From']),
+      fmtIso_(r['Date To']),
+      status || 'Booked',
+      String(r['Referring Officer'] || '').trim(),
+      'OGH/ORH Sheet1'
+    );
+  });
+
+  readSheetObjects_(ss, 'PRAVAS').forEach(r => {
+    const status = String(r['Booking Status'] || r['Room Status'] || '').trim();
+    if (/cancel|reject/i.test(status)) return;
+    const roomId = String(r['App Room ID'] || r['PRAVAS Room Number'] || '').trim();
+    const guest = [r['Name of Officer'], r['Designation of Officer'], r['Zone of Officer']].filter(Boolean).join(' • ');
+    if (!roomId && !guest) return;
+    matchBooking(
+      roomId || 'ORH',
+      String(r['App Building'] || 'ORH').trim(),
+      guest,
+      fmtIso_(r['Date From']),
+      fmtIso_(r['Date To']),
+      status || 'BOOKED',
+      r['Reference ID'] ? ('PRAVAS: ' + r['Reference ID']) : 'PRAVAS',
+      'PRAVAS'
+    );
+  });
+
+  return matched;
 }
 
 function readSchedules_(ss) {
@@ -3639,6 +5194,8 @@ function renderApp() {
   else if (activeView === 'staff') renderStaffView(root);
   else if (activeView === 'meetings') renderMeetingsView(root);
   else if (activeView === 'protocol') renderProtocolView(root);
+  else if (activeView === 'eq') renderEqView(root);
+  else if (activeView === 'trains') renderTrainsView(root);
   else if (activeView === 'blw_calendar') renderBlwCalendarView(root);
   else if (activeView === 'nitya') renderNityaView(root);
   else if (activeView === 'more') renderMoreModulesView(root);
