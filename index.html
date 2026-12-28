@@ -2103,6 +2103,10 @@ function renderCalendarView(root) {
       <div class="flex items-center gap-1.5">
         <button type="button" id="btnJumpToday" class="px-2.5 py-1.5 rounded-lg bg-indigo-50 text-indigo-700 text-xs font-bold">Today</button>
         <button type="button" id="btnJump2027" class="px-2.5 py-1.5 rounded-lg bg-emerald-50 text-emerald-700 text-xs font-bold">2027</button>
+        ${canView('meetings') ? `<button type="button" id="btnCopyGmItineraryCal" title="Copy tomorrow's GM itinerary for WhatsApp"
+          class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition">
+          <i data-lucide="copy" class="w-3.5 h-3.5"></i><span>GM Tomorrow</span>
+        </button>` : ''}
         <button type="button" id="btnOpenFilterDrawer"
           class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-bold border transition ${isFiltered ? 'bg-indigo-600 text-white border-indigo-600' : 'bg-slate-100 text-slate-700 border-slate-200 hover:bg-slate-200'}">
           <i data-lucide="sliders-horizontal" class="w-3.5 h-3.5"></i>
@@ -2223,6 +2227,7 @@ function renderCalendarView(root) {
   document.getElementById('btnCalMonth')?.addEventListener('click', () => { ui.showTodosOnly = false; ui.calMode = 'month'; renderApp(); });
   document.getElementById('btnCalAgenda')?.addEventListener('click', () => { ui.showTodosOnly = false; ui.calMode = 'agenda'; renderApp(); });
   document.getElementById('btnOpenFilterDrawer')?.addEventListener('click', openFilterDrawer);
+  document.getElementById('btnCopyGmItineraryCal')?.addEventListener('click', copyTomorrowGmItinerary);
   document.getElementById('btnExitTodosOnly')?.addEventListener('click', () => { ui.showTodosOnly = false; renderApp(); });
   document.getElementById('btnJumpToday')?.addEventListener('click', () => {
     const now = new Date();
@@ -2656,17 +2661,69 @@ function openEditStaffModal(id) {
 }
 
 // ==================== RENDER: GM MEETINGS ====================
+function formatGmItineraryWhatsApp(dateIso) {
+  const day = fmtDayName(dateIso);
+  const dateStr = fmtDateShort(dateIso);
+  const header = `*GM Itinerary — ${day ? day + ', ' : ''}${dateStr}*`;
+  const meetings = (state.meetings || [])
+    .filter(m => m.date === dateIso && !/cancel/i.test(String(m.status || '')))
+    .sort((a, b) => {
+      const tDiff = parseTimeMinutes(a.startTime) - parseTimeMinutes(b.startTime);
+      if (tDiff !== 0) return tDiff;
+      return String(a.title || '').localeCompare(String(b.title || ''));
+    });
+
+  if (!meetings.length) {
+    return { text: `${header}\nNo scheduled meetings.`, count: 0 };
+  }
+
+  const lines = [header];
+  meetings.forEach(m => {
+    const st = fmtTime(m.startTime);
+    const et = fmtTime(m.endTime);
+    const timePart = st ? (et ? `${st}–${et}` : st) : 'TBD';
+    const venuePart = m.venue ? ` @ ${m.venue}` : '';
+    lines.push(`• ${timePart} — ${m.title || 'Untitled'}${venuePart}`);
+
+    const scheds = getSchedulesFor('meetings', m.id);
+    scheds.forEach(s => {
+      const sTime = fmtTime(s.startTime);
+      const sLabel = String(s.activity || s.notes || '').trim();
+      if (!sLabel) return;
+      lines.push(`  - ${sTime ? sTime + ': ' : ''}${sLabel}`);
+    });
+  });
+
+  return { text: lines.join('\n'), count: meetings.length };
+}
+
+function copyTomorrowGmItinerary() {
+  const tomorrowIso = shiftIsoDate(TODAY_ISO, 1);
+  const { text, count } = formatGmItineraryWhatsApp(tomorrowIso);
+  const label = fmtDateShort(tomorrowIso);
+  const msg = count
+    ? `GM itinerary for ${label} copied (${count} item${count === 1 ? '' : 's'})!`
+    : `No GM meetings on ${label} — message copied.`;
+  copyText(text, msg);
+}
+
 function renderMeetingsView(root) {
   const accMtg = getModuleAccent('meetings');
   const focusedId = (ui.focusedCard && ui.focusedCard.module === 'meetings') ? ui.focusedCard.id : null;
   root.innerHTML = `
     ${renderBackToCalendarBar('meetings')}
-    <div class="bg-indigo-50 border border-indigo-200 rounded-2xl p-3 flex items-center justify-between">
+    <div class="bg-indigo-50 border border-indigo-200 rounded-2xl p-3 flex items-center justify-between gap-2 flex-wrap">
       <div>
         <div class="text-xs font-extrabold text-indigo-900">GM Meetings &amp; Official Events</div>
         <div class="text-[11px] text-indigo-700">Tap any card for formatted schedule, details &amp; checklist</div>
       </div>
-      <span class="text-lg font-extrabold text-indigo-700">${state.meetings.length}</span>
+      <div class="flex items-center gap-2">
+        <button type="button" id="btnCopyGmItineraryMtg" title="Copy tomorrow's GM itinerary for WhatsApp"
+          class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold transition">
+          <i data-lucide="copy" class="w-3.5 h-3.5"></i><span>Copy Tomorrow</span>
+        </button>
+        <span class="text-lg font-extrabold text-indigo-700">${state.meetings.length}</span>
+      </div>
     </div>
     <div class="space-y-2.5">
       ${state.meetings.length ? [...state.meetings].sort((a,b) => compareByDateTime(a.date, a.startTime, b.date, b.startTime)).map(m => {
@@ -2719,6 +2776,7 @@ function renderMeetingsView(root) {
   bindBackToCalendarBar();
   bindEventCardClicks(root);
   document.getElementById('btnEmptyAddMtg')?.addEventListener('click', () => openAddRecordModal('meetings'));
+  document.getElementById('btnCopyGmItineraryMtg')?.addEventListener('click', copyTomorrowGmItinerary);
 }
 
 // ==================== RENDER: PROTOCOL & LINKED ROOMS ====================
@@ -3171,6 +3229,16 @@ function renderEqView(root) {
                   class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold transition">
                   <i data-lucide="copy" class="w-3 h-3"></i><span>Copy WhatsApp EQ</span>
                 </button>
+                ${(() => {
+                  const cleanPnr = String(eq.pnr || '').replace(/\D/g, '');
+                  if (cleanPnr.length === 10) {
+                    return `<a href="https://www.confirmtkt.com/pnr-result.php?pnr=${encodeURIComponent(cleanPnr)}" target="_blank" rel="noopener"
+                      class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-[11px] font-bold transition">
+                      <i data-lucide="external-link" class="w-3 h-3"></i><span>Check PNR</span>
+                    </a>`;
+                  }
+                  return '';
+                })()}
               </div>
               <div class="flex items-center gap-2">
                 ${editable ? `<button type="button" data-edit-eq="${esc(eq.id)}" class="text-[11px] font-bold text-slate-700 hover:text-indigo-700">Edit</button>` : ''}
