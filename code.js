@@ -4,6 +4,7 @@ const SHEET_ID = '1emCacLuFymUSfjpmC4-b7k4Vj-PxmD2huW3qHbwfo8A';
 
 function doGet(e) {
   const ss = SpreadsheetApp.openById(SHEET_ID);
+  ensureTrainJourneyColumns_(ss);
   const uname = String((e && e.parameter && e.parameter.username) || '').trim().toLowerCase();
   const pin = String((e && e.parameter && e.parameter.pin) || '').trim();
   const users = readUsers_(ss);
@@ -130,12 +131,33 @@ function getModuleSheet_(ss, mod, createIfMissing) {
   return sh;
 }
 
+function ensureTrainJourneyColumns_(ss) {
+  const additions = {
+    'Staff Leave & Duty': ['Journey From', 'Journey To'],
+    'Meetings & Events': ['Journey From', 'Journey To'],
+    'Protocol Requests': ['Journey From', 'Journey To'],
+    'Trains Database': ['Intermediate Stops']
+  };
+  Object.keys(additions).forEach(tab => {
+    const sh = ss.getSheetByName(tab);
+    if (!sh) return;
+    const lastCol = sh.getLastColumn();
+    const headers = lastCol ? sh.getRange(1, 1, 1, lastCol).getValues()[0].map(h => String(h || '').trim()) : [];
+    additions[tab].forEach(colName => {
+      if (headers.indexOf(colName) === -1) {
+        sh.getRange(1, headers.length + 1).setValue(colName);
+        headers.push(colName);
+      }
+    });
+  });
+}
+
 function recordToRow_(mod, r) {
-  if (mod === 'staff') return [r.id || '', r.staffName || '', r.designation || '', r.category || '', r.subtype || '', r.dateFrom || '', r.dateTo || '', r.durationDays || 1, r.gmInformed || '', r.status || '', r.substitute || '', r.receivedAt || '', r.source || '', r.remarks || ''];
-  if (mod === 'meetings') return [r.id || '', r.type || '', r.title || '', r.date || '', "'" + (r.startTime || ''), "'" + (r.endTime || ''), r.venue || '', r.organizer || '', r.vip || '', r.attendees || '', r.agenda || '', r.status || '', r.source || '', r.remarks || ''];
-  if (mod === 'protocol') return [r.id || '', r.category || '', r.eventDate || '', "'" + (r.startTime || ''), "'" + (r.endTime || ''), r.location || '', r.visitors || '', r.totalPersons || 1, r.applicant || '', r.applicantDesig || '', r.applicantMobile || '', r.email || '', r.roomRequired || '', r.linkedRoom || '', r.status || '', r.assignedTo || '', r.receivedAt || '', r.source || '', r.remarks || ''];
+  if (mod === 'staff') return [r.id || '', r.staffName || '', r.designation || '', r.category || '', r.subtype || '', r.dateFrom || '', r.dateTo || '', r.durationDays || 1, r.gmInformed || '', r.status || '', r.substitute || '', r.receivedAt || '', r.source || '', r.remarks || '', r.journeyFrom || '', r.journeyTo || ''];
+  if (mod === 'meetings') return [r.id || '', r.type || '', r.title || '', r.date || '', "'" + (r.startTime || ''), "'" + (r.endTime || ''), r.venue || '', r.organizer || '', r.vip || '', r.attendees || '', r.agenda || '', r.status || '', r.source || '', r.remarks || '', r.journeyFrom || '', r.journeyTo || ''];
+  if (mod === 'protocol') return [r.id || '', r.category || '', r.eventDate || '', "'" + (r.startTime || ''), "'" + (r.endTime || ''), r.location || '', r.visitors || '', r.totalPersons || 1, r.applicant || '', r.applicantDesig || '', r.applicantMobile || '', r.email || '', r.roomRequired || '', r.linkedRoom || '', r.status || '', r.assignedTo || '', r.receivedAt || '', r.source || '', r.remarks || '', r.journeyFrom || '', r.journeyTo || ''];
   if (mod === 'eq') return [r.id || '', "'" + (r.pnr || ''), "'" + (r.trainNo || ''), r.trainName || '', r.doj || '', r.travelClass || '', r.fromStation || '', r.toStation || '', r.passengers || '', r.totalPax || 1, "'" + (r.mobile || ''), r.referringOfficer || '', r.authority || '', r.diaryNo || '', r.dutyType || 'On Duty', r.status || 'Pending', r.remarks || ''];
-  if (mod === 'trains') return ["'" + (r.trainNo || r.id || ''), r.trainName || '', r.fromStation || '', "'" + (r.startTime || ''), r.toStation || '', "'" + (r.endTime || ''), r.runsThroughBsb || 'Yes', r.bsbStation || '', "'" + (r.bsbArr || ''), "'" + (r.bsbDep || ''), "'" + (r.bsbPlatform || ''), r.daysOfRun || '', r.notes || ''];
+  if (mod === 'trains') return ["'" + String(r.trainNo || r.id || '').replace(/\D/g, ''), r.trainName || '', r.fromStation || '', "'" + (r.startTime || ''), r.toStation || '', "'" + (r.endTime || ''), r.runsThroughBsb || 'Yes', r.bsbStation || '', "'" + (r.bsbArr || ''), "'" + (r.bsbDep || ''), "'" + (r.bsbPlatform || ''), r.daysOfRun || '', r.notes || '', r.intermediateStops || ''];
   if (mod === 'nitya') return [r.id || '', r.entryType || '', r.title || '', r.subject || '', r.date || '', "'" + (r.time || ''), r.priority || 'Normal', r.status || 'Pending', r.location || '', r.source || '', r.notes || ''];
   return [r.id || '', r.title || '', r.date || '', r.endDate || '', "'" + (r.startTime || ''), "'" + (r.endTime || ''), r.venue || '', r.tag || '', r.status || '', r.notes || ''];
 }
@@ -214,7 +236,8 @@ function readStaff_(ss) {
     id: r['Staff Log ID'], staffName: r['Staff Name'], designation: r['Designation'], category: r['Category'],
     subtype: r['Leave / Duty Subtype'], dateFrom: fmtIso_(r['Date From']), dateTo: fmtIso_(r['Date To']),
     durationDays: Number(r['Duration (Days)'] || 1), gmInformed: r['GM Informed'], status: r['Status'],
-    substitute: r['Substitute / Look-After'], receivedAt: r['Request Received At'], source: r['Source / Channel'], remarks: r['Remarks']
+    substitute: r['Substitute / Look-After'], receivedAt: r['Request Received At'], source: r['Source / Channel'], remarks: r['Remarks'],
+    journeyFrom: String(r['Journey From'] || ''), journeyTo: String(r['Journey To'] || '')
   }));
 }
 
@@ -225,7 +248,8 @@ function readMeetings_(ss) {
     venue: r['Venue / Room'], organizer: r['Organizer / Host'],
     attendees: r['Target Attendees / Audience'] || '', vip: r['VIP / Chief Guest'] || '',
     linkedRoom: r['Linked Room / Protocol Ref'] || '',
-    status: r['Status'], source: r['Source / Channel'], remarks: r['Remarks / Agenda / Dress Code']
+    status: r['Status'], source: r['Source / Channel'], remarks: r['Remarks / Agenda / Dress Code'],
+    journeyFrom: String(r['Journey From'] || ''), journeyTo: String(r['Journey To'] || '')
   }));
 }
 
@@ -235,7 +259,8 @@ function readProtocol_(ss) {
     startTime: fmtTime_(r['Start Time']), endTime: fmtTime_(r['End Time']),
     location: r['Location / Venue / Temple'], visitors: r['Visitor / Devotee Names'], totalPersons: Number(r['Total Persons'] || 1),
     applicant: r['Applicant / Referring Officer'] || '', assignedStaff: r['Assigned Staff / Nodal Officer'] || '',
-    linkedRoom: r['Linked Room / OGH Ref'], status: r['Status'], source: r['Source / Channel'], remarks: r['Remarks / Itinerary Details']
+    linkedRoom: r['Linked Room / OGH Ref'], status: r['Status'], source: r['Source / Channel'], remarks: r['Remarks / Itinerary Details'],
+    journeyFrom: String(r['Journey From'] || ''), journeyTo: String(r['Journey To'] || '')
   }));
 }
 
@@ -253,15 +278,19 @@ function readEqRequests_(ss) {
 }
 
 function readTrains_(ss) {
-  return readSheetObjects_(ss, 'Trains Database').map(r => ({
-    id: String(r['Train No.'] || ''), trainNo: String(r['Train No.'] || ''), trainName: String(r['Train Name'] || ''),
-    fromStation: String(r['From Station'] || ''), startTime: fmtTime_(r['Start Time']),
-    toStation: String(r['To Station'] || ''), endTime: fmtTime_(r['End Time']),
-    runsThroughBsb: String(r['Runs Through BSB/BNRS'] || 'Yes'), bsbStation: String(r['BSB/BNRS Station'] || ''),
-    bsbArr: fmtTime_(r['BSB/BNRS Arrival']), bsbDep: fmtTime_(r['BSB/BNRS Departure']),
-    bsbPlatform: String(r['BSB/BNRS Platform'] || ''), daysOfRun: String(r['Days of Run'] || ''),
-    notes: String(r['Notes'] || '')
-  })).filter(x => x.trainNo);
+  return readSheetObjects_(ss, 'Trains Database').map(r => {
+    const cleanNo = String(r['Train No.'] || '').replace(/\D/g, '');
+    return {
+      id: cleanNo, trainNo: cleanNo, trainName: String(r['Train Name'] || ''),
+      fromStation: String(r['From Station'] || ''), startTime: fmtTime_(r['Start Time']),
+      toStation: String(r['To Station'] || ''), endTime: fmtTime_(r['End Time']),
+      runsThroughBsb: String(r['Runs Through BSB/BNRS'] || 'Yes'), bsbStation: String(r['BSB/BNRS Station'] || ''),
+      bsbArr: fmtTime_(r['BSB/BNRS Arrival']), bsbDep: fmtTime_(r['BSB/BNRS Departure']),
+      bsbPlatform: String(r['BSB/BNRS Platform'] || ''), daysOfRun: String(r['Days of Run'] || ''),
+      notes: String(r['Notes'] || ''),
+      intermediateStops: String(r['Intermediate Stops'] || '')
+    };
+  }).filter(x => x.trainNo);
 }
 
 function extractRoomTokens_(str) {

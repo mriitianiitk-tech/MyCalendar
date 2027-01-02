@@ -1348,24 +1348,40 @@ function esc(str) {
   return String(str ?? '').replace(/[&<>"']/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
 }
 
+function cleanTrainNo(num) {
+  return String(num || '').replace(/\D/g, '').trim();
+}
+
 function findTrainByNo(num) {
-  const clean = String(num || '').trim();
+  const clean = cleanTrainNo(num);
   if (!clean) return null;
-  return (state.trains || []).find(t => String(t.trainNo || '').trim() === clean) || null;
+  return (state.trains || []).find(t => cleanTrainNo(t.trainNo) === clean) || null;
+}
+
+function shortStationCode(stn) {
+  const s = String(stn || '').trim();
+  const m = s.match(/\(([A-Z]{2,5})\)/);
+  return m ? m[1] : s;
 }
 
 function linkTrainsHtml(str) {
   const escaped = esc(str);
-  if (!escaped || !(state.trains && state.trains.length)) return escaped;
+  if (!escaped) return escaped;
   return escaped.replace(/\b(\d{5})\b/g, (match, num) => {
     const tr = findTrainByNo(num);
     if (!tr) return match;
-    return `<span role="button" tabindex="0" data-open-train="${num}" title="${esc(tr.trainName)} • Tap for Trains DB" class="inline-flex items-center gap-0.5 px-1.5 py-0.5 mx-0.5 rounded-md bg-sky-100 hover:bg-sky-200 text-sky-800 border border-sky-300 text-[11px] font-extrabold align-baseline cursor-pointer transition"><span aria-hidden="true">🚆</span><span>${num}</span></span>`;
+    const fromCode = shortStationCode(tr.fromStation);
+    const toCode = shortStationCode(tr.toStation);
+    const route = (fromCode && toCode) ? `${fromCode}→${toCode}` : '';
+    const times = (tr.startTime && tr.endTime) ? `${tr.startTime}–${tr.endTime}` : (tr.startTime || '');
+    const meta = [route, times].filter(Boolean).join(' ');
+    const tip = `${tr.trainName}${route ? ' (' + tr.fromStation + ' → ' + tr.toStation + ')' : ''} • Tap for Trains DB`;
+    return `<span role="button" tabindex="0" data-open-train="${num}" title="${esc(tip)}" class="inline-flex items-center gap-1 px-1.5 py-0.5 mx-0.5 rounded-md bg-sky-100 hover:bg-sky-200 text-sky-800 border border-sky-300 text-[11px] font-extrabold align-baseline cursor-pointer transition"><span aria-hidden="true">🚆</span><span>${num}</span>${meta ? `<span class="text-[10px] font-semibold text-sky-700">${esc(meta)}</span>` : ''}</span>`;
   });
 }
 
 function openTrainInDb(trainNo) {
-  const num = String(trainNo || '').trim();
+  const num = cleanTrainNo(trainNo);
   if (!num) return;
   closeModal();
   if (activeView !== 'trains') ui.trainReturnView = activeView;
@@ -1374,10 +1390,37 @@ function openTrainInDb(trainNo) {
   ui.focusedTrainNo = num;
   activeView = 'trains';
   renderApp();
+
+  const tr = findTrainByNo(num);
+  if (!tr) {
+    showToast(`Train ${num} not in database yet — add it below`);
+    if (canEdit('trains')) openTrainModal({ trainNo: num });
+    return;
+  }
   setTimeout(() => {
     const el = document.querySelector(`[data-train-card="${num}"]`);
     if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
-  }, 60);
+  }, 80);
+}
+
+// Single global capture-phase handler — works in ALL cards, modals, and alert banners
+// even when the train chip sits inside a <button data-open-event="...">
+if (!window.__trainLinkDelegated) {
+  window.__trainLinkDelegated = true;
+  const handleTrainTap = e => {
+    const chip = e.target.closest('[data-open-train]');
+    if (!chip) return;
+    e.preventDefault();
+    e.stopPropagation();
+    if (typeof e.stopImmediatePropagation === 'function') e.stopImmediatePropagation();
+    openTrainInDb(chip.getAttribute('data-open-train'));
+  };
+  document.addEventListener('click', handleTrainTap, true);
+  document.addEventListener('keydown', e => {
+    if ((e.key === 'Enter' || e.key === ' ') && e.target.closest('[data-open-train]')) {
+      handleTrainTap(e);
+    }
+  }, true);
 }
 
 function formatEqWhatsApp(eq) {
@@ -2351,6 +2394,11 @@ function renderDayEventCards(events) {
               </div>
               <div class="text-[11px] text-slate-600 truncate mt-0.5">${esc(s.raw.designation)}${s.raw.subtype ? ' • ' + esc(s.raw.subtype) : ''}</div>
               <div class="text-[10px] font-semibold mt-0.5" style="color:${acc.text}">${fmtDateShort(s.raw.dateFrom)} → ${fmtDateShort(s.raw.dateTo)} (${s.raw.durationDays}d) • Tap for details</div>
+              ${(s.raw.journeyFrom || s.raw.journeyTo) ? `
+                <div class="inline-flex items-center gap-1 mt-1 px-2 py-0.5 rounded-md bg-indigo-50 border border-indigo-200 text-[11px] font-bold text-indigo-800">
+                  🚆 ${esc(s.raw.journeyFrom || '—')} → ${esc(s.raw.journeyTo || '—')}
+                </div>
+              ` : ''}
             </div>
             <i data-lucide="chevron-right" class="w-4 h-4 text-slate-400 shrink-0"></i>
           </button>
@@ -2382,6 +2430,11 @@ function renderDayEventCards(events) {
                   </div>
                   <div class="text-sm font-bold text-slate-900">${linkTrainsHtml(ev.title)}</div>
                   <div class="text-xs text-slate-600 mt-0.5">${linkTrainsHtml(ev.subtitle)}</div>
+                  ${(ev.raw && (ev.raw.journeyFrom || ev.raw.journeyTo)) ? `
+                    <div class="inline-flex items-center gap-1 mt-1 px-2 py-0.5 rounded-md bg-indigo-50 border border-indigo-200 text-[11px] font-bold text-indigo-800">
+                      🚆 ${esc(ev.raw.journeyFrom || '—')} → ${esc(ev.raw.journeyTo || '—')}
+                    </div>
+                  ` : ''}
                 </div>
                 <i data-lucide="chevron-right" class="w-4 h-4 text-slate-400 shrink-0 mt-1"></i>
               </button>
@@ -2558,6 +2611,11 @@ function renderStaffView(root) {
               </div>
             </div>
           </div>
+          ${(s.journeyFrom || s.journeyTo) ? `
+            <div class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-indigo-50 border border-indigo-200 text-[11px] font-bold text-indigo-800">
+              🚆 ${esc(s.journeyFrom || '—')} → ${esc(s.journeyTo || '—')}
+            </div>
+          ` : ''}
           ${s.remarks ? `<p class="text-xs text-slate-600 bg-white/70 rounded-xl p-2 border border-slate-200/50">${esc(s.remarks)}</p>` : ''}
         </div>
       `; }).join('') : `<div class="bg-white rounded-2xl border border-dashed border-slate-300 p-6 text-center text-xs text-slate-500">No staff entries match your filter.</div>`}
@@ -2748,6 +2806,11 @@ function renderMeetingsView(root) {
               <div class="text-sm font-extrabold text-slate-900">${linkTrainsHtml(m.title)}</div>
               <div class="text-xs text-slate-600 mt-0.5">${linkTrainsHtml(m.venue || 'Venue TBD')}${m.organizer ? ' • ' + linkTrainsHtml(m.organizer) : ''}</div>
               ${m.vip ? `<div class="text-[11px] text-slate-600 mt-0.5"><b>Chair / VIP:</b> ${esc(m.vip)}</div>` : ''}
+              ${(m.journeyFrom || m.journeyTo) ? `
+                <div class="inline-flex items-center gap-1 mt-1 px-2 py-0.5 rounded-md bg-indigo-50 border border-indigo-200 text-[11px] font-bold text-indigo-800">
+                  🚆 ${esc(m.journeyFrom || '—')} → ${esc(m.journeyTo || '—')}
+                </div>
+              ` : ''}
             </button>
             <button type="button" data-toggle-bell="meetings::${esc(m.id)}::${esc(m.title)}" title="Toggle Reminder"
               class="p-2 rounded-xl shrink-0 transition ${bellOn ? 'bg-amber-500 text-white shadow-xs' : 'bg-white/80 text-slate-500 hover:text-indigo-600'}">
@@ -2866,6 +2929,11 @@ function renderProtocolView(root) {
                 </div>
                 <div class="text-sm font-extrabold text-slate-900">${linkTrainsHtml(p.location || p.category)}</div>
                 <div class="text-xs text-slate-600 mt-0.5">${linkTrainsHtml(p.visitors || 'VIP')} (${esc(p.totalPersons || 1)} pax)${p.linkedRoom ? ' • Room: ' + esc(p.linkedRoom) : ''}</div>
+                ${(p.journeyFrom || p.journeyTo) ? `
+                  <div class="inline-flex items-center gap-1 mt-1 px-2 py-0.5 rounded-md bg-indigo-50 border border-indigo-200 text-[11px] font-bold text-indigo-800">
+                    🚆 ${esc(p.journeyFrom || '—')} → ${esc(p.journeyTo || '—')}
+                  </div>
+                ` : ''}
               </button>
               <button type="button" data-toggle-bell="protocol::${esc(p.id)}::${esc(p.location || p.category)}" title="Toggle Reminder"
                 class="p-2 rounded-xl shrink-0 transition ${bellOn ? 'bg-amber-500 text-white shadow-xs' : 'bg-white/80 text-slate-500 hover:text-indigo-600'}">
@@ -3424,7 +3492,7 @@ function renderTrainsView(root) {
     if (ui.trainFilter === 'bsb' && !stn.includes('varanasi') && !stn.includes('bsb')) return false;
     if (ui.trainFilter === 'bnrs' && !stn.includes('banaras') && !stn.includes('bnrs')) return false;
     if (q) {
-      const hay = `${t.trainNo} ${t.trainName} ${t.fromStation} ${t.toStation} ${t.bsbStation} ${t.bsbPlatform} ${t.daysOfRun} ${t.notes}`.toLowerCase();
+      const hay = `${t.trainNo} ${t.trainName} ${t.fromStation} ${t.toStation} ${t.bsbStation} ${t.bsbPlatform} ${t.daysOfRun} ${t.notes} ${t.intermediateStops || ''}`.toLowerCase();
       if (!hay.includes(q)) return false;
     }
     return true;
@@ -3521,6 +3589,13 @@ function renderTrainsView(root) {
               ` : ''}
             </div>
 
+            ${t.intermediateStops ? `
+              <div class="rounded-xl p-2 bg-amber-50/70 border border-amber-200/80 text-[11px] text-amber-950">
+                <span class="text-[9px] font-extrabold uppercase tracking-wide text-amber-700 block">Key Intermediate / Journey Stops</span>
+                <span>${esc(t.intermediateStops)}</span>
+              </div>
+            ` : ''}
+
             ${t.notes ? `<div class="text-[11px] text-slate-600">${esc(t.notes)}</div>` : ''}
 
             ${mentions.length ? `
@@ -3601,6 +3676,12 @@ function openTrainModal(existing) {
         <div><label class="font-bold text-slate-600">Platform No.</label><input id="trPf" value="${esc(t.bsbPlatform)}" placeholder="1" class="mt-1 w-full px-3 py-2 rounded-xl border border-slate-300" /></div>
       </div>
       <div><label class="font-bold text-slate-600">Days of Run</label><input id="trDays" value="${esc(t.daysOfRun)}" placeholder="Daily" class="mt-1 w-full px-3 py-2 rounded-xl border border-slate-300" /></div>
+      <div>
+        <label class="font-bold text-slate-600">Key Intermediate / Journey Stops</label>
+        <input id="trInterStops" value="${esc(t.intermediateStops || '')}"
+          placeholder="e.g., GKP (13:20–13:30 PF 9) → BSB (18:35–19:00 PF 3)"
+          class="mt-1 w-full px-3 py-2 rounded-xl border border-slate-300" />
+      </div>
       <div><label class="font-bold text-slate-600">Notes</label><textarea id="trNotes" rows="2" class="mt-1 w-full px-3 py-2 rounded-xl border border-slate-300">${esc(t.notes)}</textarea></div>
       <button type="submit" class="w-full py-2.5 rounded-xl bg-sky-600 hover:bg-sky-700 text-white font-bold">${isEdit ? 'Save Train Details' : 'Add Train to Database'}</button>
     </form>
@@ -3622,6 +3703,7 @@ function openTrainModal(existing) {
       bsbDep: document.getElementById('trBsbDep').value.trim(),
       bsbPlatform: document.getElementById('trPf').value.trim(),
       daysOfRun: document.getElementById('trDays').value.trim(),
+      intermediateStops: document.getElementById('trInterStops').value.trim(),
       notes: document.getElementById('trNotes').value.trim()
     };
     const idx = (state.trains || []).findIndex(x => String(x.trainNo) === String(rec.trainNo));
@@ -3935,6 +4017,12 @@ function openEventDetailModal(modKey, id) {
   if (rec.tag) detailFields.push({ label: 'Category / Tag', val: rec.tag });
   if (rec.status) detailFields.push({ label: 'Status', val: rec.status });
   if (rec.venue || rec.location) detailFields.push({ label: 'Venue / Route', val: rec.venue || rec.location });
+  if (rec.journeyFrom || rec.journeyTo) {
+    detailFields.push({
+      label: 'Train Journey (From → To)',
+      val: `${rec.journeyFrom || '—'} → ${rec.journeyTo || '—'}`
+    });
+  }
   if (rec.organizer) detailFields.push({ label: 'Organizer / Host', val: rec.organizer });
   if (rec.vip) detailFields.push({ label: 'Chair / VIP / Guests', val: rec.vip });
   if (rec.attendees) detailFields.push({ label: 'Attendees', val: rec.attendees });
@@ -4468,6 +4556,18 @@ function openAddRecordModal(defaultMod) {
           <select name="status" class="px-3 py-2 rounded-xl border border-slate-300 text-xs"><option>Approved</option><option>Pending</option><option>Noted</option></select>
         </div>
         <textarea name="remarks" rows="2" placeholder="Remarks / Tour details" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs"></textarea>
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <label class="block text-[10px] font-bold uppercase text-slate-400 mb-1">Journey From (Optional)</label>
+            <input name="journeyFrom" id="addJourneyFrom" placeholder="e.g., Gorakhpur (GKP)"
+              class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs" />
+          </div>
+          <div>
+            <label class="block text-[10px] font-bold uppercase text-slate-400 mb-1">Journey To (Optional)</label>
+            <input name="journeyTo" id="addJourneyTo" placeholder="e.g., Varanasi Jn (BSB)"
+              class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs" />
+          </div>
+        </div>
       `;
     }
     if (modKey === 'meetings') {
@@ -4483,6 +4583,18 @@ function openAddRecordModal(defaultMod) {
         </div>
         <input name="organizer" placeholder="Organizer / Host" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs" />
         <textarea name="remarks" rows="2" placeholder="Agenda / Notes" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs"></textarea>
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <label class="block text-[10px] font-bold uppercase text-slate-400 mb-1">Journey From (Optional)</label>
+            <input name="journeyFrom" id="addJourneyFrom" placeholder="e.g., Gorakhpur (GKP)"
+              class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs" />
+          </div>
+          <div>
+            <label class="block text-[10px] font-bold uppercase text-slate-400 mb-1">Journey To (Optional)</label>
+            <input name="journeyTo" id="addJourneyTo" placeholder="e.g., Varanasi Jn (BSB)"
+              class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs" />
+          </div>
+        </div>
         <label class="flex items-center gap-2 text-xs text-indigo-700 font-semibold"><input type="checkbox" name="autoKit" /> Auto-add Formal Function Checklist (Minute-to-minute, Talking points, Vehicle)</label>
       `;
     }
@@ -4498,6 +4610,18 @@ function openAddRecordModal(defaultMod) {
         </div>
         <input name="linkedRoom" placeholder="Linked OGH / ORH Room (optional)" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs" />
         <textarea name="remarks" rows="2" placeholder="Itinerary / Vehicle / Notes" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs"></textarea>
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <label class="block text-[10px] font-bold uppercase text-slate-400 mb-1">Journey From (Optional)</label>
+            <input name="journeyFrom" id="addJourneyFrom" placeholder="e.g., Gorakhpur (GKP)"
+              class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs" />
+          </div>
+          <div>
+            <label class="block text-[10px] font-bold uppercase text-slate-400 mb-1">Journey To (Optional)</label>
+            <input name="journeyTo" id="addJourneyTo" placeholder="e.g., Varanasi Jn (BSB)"
+              class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs" />
+          </div>
+        </div>
         <label class="flex items-center gap-2 text-xs text-violet-700 font-semibold"><input type="checkbox" name="autoKit" checked /> Auto-add VIP Protocol Checklist (Itinerary, Vehicle, Room, Pass)</label>
       `;
     }
@@ -4570,14 +4694,15 @@ function openAddRecordModal(defaultMod) {
           id: nextSeqId('STF-2026', state.staff), staffName: obj.staffName, designation: obj.designation,
           category: obj.category, subtype: obj.subtype || '', dateFrom: obj.dateFrom, dateTo: obj.dateTo,
           durationDays: daysBetweenInclusive(obj.dateFrom, obj.dateTo), gmInformed: obj.gmInformed,
-          status: obj.status, substitute: '', receivedAt: TODAY_ISO, source: 'App', remarks: obj.remarks || ''
+          status: obj.status, substitute: '', receivedAt: TODAY_ISO, source: 'App', remarks: obj.remarks || '',
+          journeyFrom: (obj.journeyFrom || '').trim(), journeyTo: (obj.journeyTo || '').trim()
         };
         state.staff.push(rec);
         postToGas({ action: 'addRecord', module: 'staff', record: rec });
       } else if (targetMod === 'meetings') {
         createdId = nextSeqId('EVT-2026', state.meetings);
         createdTitle = obj.title; createdDate = obj.date;
-        const rec = { id: createdId, type: obj.type, title: obj.title, date: obj.date, startTime: obj.startTime || '', venue: obj.venue || '', organizer: obj.organizer || '', status: 'Scheduled', source: 'App', remarks: obj.remarks || '' };
+        const rec = { id: createdId, type: obj.type, title: obj.title, date: obj.date, startTime: obj.startTime || '', venue: obj.venue || '', organizer: obj.organizer || '', status: 'Scheduled', source: 'App', remarks: obj.remarks || '', journeyFrom: (obj.journeyFrom || '').trim(), journeyTo: (obj.journeyTo || '').trim() };
         state.meetings.push(rec);
         postToGas({ action: 'addRecord', module: 'meetings', record: rec });
         if (obj.autoKit) {
@@ -4589,7 +4714,7 @@ function openAddRecordModal(defaultMod) {
       } else if (targetMod === 'protocol') {
         createdId = nextSeqId('PROT-2026', state.protocol);
         createdTitle = obj.location; createdDate = obj.eventDate;
-        const rec = { id: createdId, category: obj.category, eventDate: obj.eventDate, startTime: obj.startTime || '', location: obj.location, visitors: obj.visitors, totalPersons: Number(obj.totalPersons || 1), linkedRoom: obj.linkedRoom || '', status: 'Requested', source: 'App', remarks: obj.remarks || '' };
+        const rec = { id: createdId, category: obj.category, eventDate: obj.eventDate, startTime: obj.startTime || '', location: obj.location, visitors: obj.visitors, totalPersons: Number(obj.totalPersons || 1), linkedRoom: obj.linkedRoom || '', status: 'Requested', source: 'App', remarks: obj.remarks || '', journeyFrom: (obj.journeyFrom || '').trim(), journeyTo: (obj.journeyTo || '').trim() };
         state.protocol.push(rec);
         postToGas({ action: 'addRecord', module: 'protocol', record: rec });
         if (obj.autoKit) {
@@ -4848,6 +4973,7 @@ const SHEET_ID = '1emCacLuFymUSfjpmC4-b7k4Vj-PxmD2huW3qHbwfo8A';
 
 function doGet(e) {
   const ss = SpreadsheetApp.openById(SHEET_ID);
+  ensureTrainJourneyColumns_(ss);
   const uname = String((e && e.parameter && e.parameter.username) || '').trim().toLowerCase();
   const pin = String((e && e.parameter && e.parameter.pin) || '').trim();
   const users = readUsers_(ss);
@@ -4974,12 +5100,33 @@ function getModuleSheet_(ss, mod, createIfMissing) {
   return sh;
 }
 
+function ensureTrainJourneyColumns_(ss) {
+  const additions = {
+    'Staff Leave & Duty': ['Journey From', 'Journey To'],
+    'Meetings & Events': ['Journey From', 'Journey To'],
+    'Protocol Requests': ['Journey From', 'Journey To'],
+    'Trains Database': ['Intermediate Stops']
+  };
+  Object.keys(additions).forEach(tab => {
+    const sh = ss.getSheetByName(tab);
+    if (!sh) return;
+    const lastCol = sh.getLastColumn();
+    const headers = lastCol ? sh.getRange(1, 1, 1, lastCol).getValues()[0].map(h => String(h || '').trim()) : [];
+    additions[tab].forEach(colName => {
+      if (headers.indexOf(colName) === -1) {
+        sh.getRange(1, headers.length + 1).setValue(colName);
+        headers.push(colName);
+      }
+    });
+  });
+}
+
 function recordToRow_(mod, r) {
-  if (mod === 'staff') return [r.id || '', r.staffName || '', r.designation || '', r.category || '', r.subtype || '', r.dateFrom || '', r.dateTo || '', r.durationDays || 1, r.gmInformed || '', r.status || '', r.substitute || '', r.receivedAt || '', r.source || '', r.remarks || ''];
-  if (mod === 'meetings') return [r.id || '', r.type || '', r.title || '', r.date || '', "'" + (r.startTime || ''), "'" + (r.endTime || ''), r.venue || '', r.organizer || '', r.vip || '', r.attendees || '', r.agenda || '', r.status || '', r.source || '', r.remarks || ''];
-  if (mod === 'protocol') return [r.id || '', r.category || '', r.eventDate || '', "'" + (r.startTime || ''), "'" + (r.endTime || ''), r.location || '', r.visitors || '', r.totalPersons || 1, r.applicant || '', r.applicantDesig || '', r.applicantMobile || '', r.email || '', r.roomRequired || '', r.linkedRoom || '', r.status || '', r.assignedTo || '', r.receivedAt || '', r.source || '', r.remarks || ''];
+  if (mod === 'staff') return [r.id || '', r.staffName || '', r.designation || '', r.category || '', r.subtype || '', r.dateFrom || '', r.dateTo || '', r.durationDays || 1, r.gmInformed || '', r.status || '', r.substitute || '', r.receivedAt || '', r.source || '', r.remarks || '', r.journeyFrom || '', r.journeyTo || ''];
+  if (mod === 'meetings') return [r.id || '', r.type || '', r.title || '', r.date || '', "'" + (r.startTime || ''), "'" + (r.endTime || ''), r.venue || '', r.organizer || '', r.vip || '', r.attendees || '', r.agenda || '', r.status || '', r.source || '', r.remarks || '', r.journeyFrom || '', r.journeyTo || ''];
+  if (mod === 'protocol') return [r.id || '', r.category || '', r.eventDate || '', "'" + (r.startTime || ''), "'" + (r.endTime || ''), r.location || '', r.visitors || '', r.totalPersons || 1, r.applicant || '', r.applicantDesig || '', r.applicantMobile || '', r.email || '', r.roomRequired || '', r.linkedRoom || '', r.status || '', r.assignedTo || '', r.receivedAt || '', r.source || '', r.remarks || '', r.journeyFrom || '', r.journeyTo || ''];
   if (mod === 'eq') return [r.id || '', "'" + (r.pnr || ''), "'" + (r.trainNo || ''), r.trainName || '', r.doj || '', r.travelClass || '', r.fromStation || '', r.toStation || '', r.passengers || '', r.totalPax || 1, "'" + (r.mobile || ''), r.referringOfficer || '', r.authority || '', r.diaryNo || '', r.dutyType || 'On Duty', r.status || 'Pending', r.remarks || ''];
-  if (mod === 'trains') return ["'" + (r.trainNo || r.id || ''), r.trainName || '', r.fromStation || '', "'" + (r.startTime || ''), r.toStation || '', "'" + (r.endTime || ''), r.runsThroughBsb || 'Yes', r.bsbStation || '', "'" + (r.bsbArr || ''), "'" + (r.bsbDep || ''), "'" + (r.bsbPlatform || ''), r.daysOfRun || '', r.notes || ''];
+  if (mod === 'trains') return ["'" + String(r.trainNo || r.id || '').replace(/\\D/g, ''), r.trainName || '', r.fromStation || '', "'" + (r.startTime || ''), r.toStation || '', "'" + (r.endTime || ''), r.runsThroughBsb || 'Yes', r.bsbStation || '', "'" + (r.bsbArr || ''), "'" + (r.bsbDep || ''), "'" + (r.bsbPlatform || ''), r.daysOfRun || '', r.notes || '', r.intermediateStops || ''];
   if (mod === 'nitya') return [r.id || '', r.entryType || '', r.title || '', r.subject || '', r.date || '', "'" + (r.time || ''), r.priority || 'Normal', r.status || 'Pending', r.location || '', r.source || '', r.notes || ''];
   return [r.id || '', r.title || '', r.date || '', r.endDate || '', "'" + (r.startTime || ''), "'" + (r.endTime || ''), r.venue || '', r.tag || '', r.status || '', r.notes || ''];
 }
@@ -5058,7 +5205,8 @@ function readStaff_(ss) {
     id: r['Staff Log ID'], staffName: r['Staff Name'], designation: r['Designation'], category: r['Category'],
     subtype: r['Leave / Duty Subtype'], dateFrom: fmtIso_(r['Date From']), dateTo: fmtIso_(r['Date To']),
     durationDays: Number(r['Duration (Days)'] || 1), gmInformed: r['GM Informed'], status: r['Status'],
-    substitute: r['Substitute / Look-After'], receivedAt: r['Request Received At'], source: r['Source / Channel'], remarks: r['Remarks']
+    substitute: r['Substitute / Look-After'], receivedAt: r['Request Received At'], source: r['Source / Channel'], remarks: r['Remarks'],
+    journeyFrom: String(r['Journey From'] || ''), journeyTo: String(r['Journey To'] || '')
   }));
 }
 
@@ -5069,7 +5217,8 @@ function readMeetings_(ss) {
     venue: r['Venue / Room'], organizer: r['Organizer / Host'],
     attendees: r['Target Attendees / Audience'] || '', vip: r['VIP / Chief Guest'] || '',
     linkedRoom: r['Linked Room / Protocol Ref'] || '',
-    status: r['Status'], source: r['Source / Channel'], remarks: r['Remarks / Agenda / Dress Code']
+    status: r['Status'], source: r['Source / Channel'], remarks: r['Remarks / Agenda / Dress Code'],
+    journeyFrom: String(r['Journey From'] || ''), journeyTo: String(r['Journey To'] || '')
   }));
 }
 
@@ -5079,7 +5228,8 @@ function readProtocol_(ss) {
     startTime: fmtTime_(r['Start Time']), endTime: fmtTime_(r['End Time']),
     location: r['Location / Venue / Temple'], visitors: r['Visitor / Devotee Names'], totalPersons: Number(r['Total Persons'] || 1),
     applicant: r['Applicant / Referring Officer'] || '', assignedStaff: r['Assigned Staff / Nodal Officer'] || '',
-    linkedRoom: r['Linked Room / OGH Ref'], status: r['Status'], source: r['Source / Channel'], remarks: r['Remarks / Itinerary Details']
+    linkedRoom: r['Linked Room / OGH Ref'], status: r['Status'], source: r['Source / Channel'], remarks: r['Remarks / Itinerary Details'],
+    journeyFrom: String(r['Journey From'] || ''), journeyTo: String(r['Journey To'] || '')
   }));
 }
 
@@ -5097,15 +5247,19 @@ function readEqRequests_(ss) {
 }
 
 function readTrains_(ss) {
-  return readSheetObjects_(ss, 'Trains Database').map(r => ({
-    id: String(r['Train No.'] || ''), trainNo: String(r['Train No.'] || ''), trainName: String(r['Train Name'] || ''),
-    fromStation: String(r['From Station'] || ''), startTime: fmtTime_(r['Start Time']),
-    toStation: String(r['To Station'] || ''), endTime: fmtTime_(r['End Time']),
-    runsThroughBsb: String(r['Runs Through BSB/BNRS'] || 'Yes'), bsbStation: String(r['BSB/BNRS Station'] || ''),
-    bsbArr: fmtTime_(r['BSB/BNRS Arrival']), bsbDep: fmtTime_(r['BSB/BNRS Departure']),
-    bsbPlatform: String(r['BSB/BNRS Platform'] || ''), daysOfRun: String(r['Days of Run'] || ''),
-    notes: String(r['Notes'] || '')
-  })).filter(x => x.trainNo);
+  return readSheetObjects_(ss, 'Trains Database').map(r => {
+    const cleanNo = String(r['Train No.'] || '').replace(/\\D/g, '');
+    return {
+      id: cleanNo, trainNo: cleanNo, trainName: String(r['Train Name'] || ''),
+      fromStation: String(r['From Station'] || ''), startTime: fmtTime_(r['Start Time']),
+      toStation: String(r['To Station'] || ''), endTime: fmtTime_(r['End Time']),
+      runsThroughBsb: String(r['Runs Through BSB/BNRS'] || 'Yes'), bsbStation: String(r['BSB/BNRS Station'] || ''),
+      bsbArr: fmtTime_(r['BSB/BNRS Arrival']), bsbDep: fmtTime_(r['BSB/BNRS Departure']),
+      bsbPlatform: String(r['BSB/BNRS Platform'] || ''), daysOfRun: String(r['Days of Run'] || ''),
+      notes: String(r['Notes'] || ''),
+      intermediateStops: String(r['Intermediate Stops'] || '')
+    };
+  }).filter(x => x.trainNo);
 }
 
 function extractRoomTokens_(str) {
