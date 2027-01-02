@@ -1,4 +1,4 @@
-const CACHE_NAME = 'blw-hub-pwa-v17';
+const CACHE_NAME = 'blw-hub-pwa-v18';
 const APP_SHELL = ['./', './manifest.webmanifest', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', event => {

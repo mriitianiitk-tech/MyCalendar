@@ -511,6 +511,8 @@ let ui = {
   selectedDate: TODAY_ISO,
   selectedLayers: null, // null = all permitted modules selected, else array of module keys
   showTodosOnly: false,
+  showPast: {}, // per-module boolean map, e.g. { meetings: false, staff: false, ... }
+  modSearch: {}, // per-module remembered search query, e.g. { meetings: '', protocol: '', nitya: '' }
   focusedCard: null, // { module, id, fromCalendar }
   staffFilter: 'all',
   staffSearch: '',
@@ -1460,6 +1462,138 @@ if (!window.__trainLinkDelegated) {
       handleTrainTap(e);
     }
   }, true);
+}
+
+function isPastRecord(startDate, endDate) {
+  const effectiveEnd = String(endDate || startDate || '').trim();
+  if (!effectiveEnd) return false; // Keep undated items visible
+  return effectiveEnd < TODAY_ISO; // Keep today & ongoing multi-day items visible
+}
+
+function splitUpcomingAndPast(items, modKey, getRange, hasSearch = false) {
+  const focusedId = (ui.focusedCard && ui.focusedCard.module === modKey) ? ui.focusedCard.id : null;
+  const upcoming = [];
+  const past = [];
+  (items || []).forEach(item => {
+    const [s, e] = getRange(item);
+    if (isPastRecord(s, e)) past.push(item);
+    else upcoming.push(item);
+  });
+  const showPast = !!ui.showPast[modKey] || !!hasSearch || (focusedId && past.some(x => x.id === focusedId));
+  return {
+    visible: showPast ? [...upcoming, ...past] : upcoming,
+    upcomingCount: upcoming.length,
+    pastCount: past.length,
+    showingPast: showPast
+  };
+}
+
+function renderPastToggleBar(modKey, pastCount, hasSearch = false) {
+  if (!pastCount) return '';
+  const isOpen = !!ui.showPast[modKey];
+  if (hasSearch) {
+    return `
+      <div class="flex items-center justify-between px-3 py-1.5 rounded-xl bg-amber-50 border border-amber-200 text-[11px] text-amber-800 font-semibold">
+        <span>Search includes ${pastCount} past record${pastCount > 1 ? 's' : ''}</span>
+      </div>
+    `;
+  }
+  return `
+    <div class="flex items-center justify-between gap-2 px-1">
+      <span class="text-[11px] font-semibold text-slate-500">
+        ${isOpen ? `Showing upcoming + ${pastCount} past` : `${pastCount} past record${pastCount > 1 ? 's' : ''} hidden`}
+      </span>
+      <button type="button" data-toggle-past="${esc(modKey)}"
+        class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-[11px] font-bold border transition ${
+          isOpen
+            ? 'bg-slate-800 text-white border-slate-800'
+            : 'bg-white hover:bg-slate-50 text-slate-700 border-slate-300'
+        }">
+        <span>${isOpen ? `Hide Past (${pastCount})` : `Show Past (${pastCount})`}</span>
+      </button>
+    </div>
+  `;
+}
+
+if (!window.__pastToggleDelegated) {
+  window.__pastToggleDelegated = true;
+  document.addEventListener('click', e => {
+    const btn = e.target.closest('[data-toggle-past]');
+    if (!btn) return;
+    const modKey = btn.getAttribute('data-toggle-past');
+    ui.showPast[modKey] = !ui.showPast[modKey];
+    renderApp();
+  });
+}
+
+function getModuleSearchQuery(modKey) {
+  return String((ui.modSearch && ui.modSearch[modKey]) || '').trim();
+}
+
+function matchesModuleSearch(modKey, item, query) {
+  const q = String(query || '').trim().toLowerCase();
+  if (!q) return true;
+
+  const baseText = Object.values(item || {})
+    .filter(v => v !== null && v !== undefined && typeof v !== 'object')
+    .join(' ');
+  const dateText = [
+    item.date ? fmtDateShort(item.date) : '',
+    item.eventDate ? fmtDateShort(item.eventDate) : '',
+    item.endDate ? fmtDateShort(item.endDate) : ''
+  ].join(' ');
+  const taskText = (typeof getTasksFor === 'function' ? getTasksFor(modKey, item.id) : [])
+    .map(t => `${t.taskText || ''} ${t.assignedTo || ''} ${t.notes || ''}`)
+    .join(' ');
+  const schedText = (typeof getSchedulesFor === 'function' ? getSchedulesFor(modKey, item.id) : [])
+    .map(s => `${s.activity || ''} ${s.speaker || ''} ${s.notes || ''}`)
+    .join(' ');
+
+  const hay = `${baseText} ${dateText} ${taskText} ${schedText}`.toLowerCase();
+  return q.split(/\s+/).every(tok => hay.includes(tok));
+}
+
+function renderModuleSearchBar(modKey, placeholder = 'Search title, date, venue, train, tasks...') {
+  const val = (ui.modSearch && ui.modSearch[modKey]) || '';
+  return `
+    <div class="relative">
+      <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+      <input type="text" data-mod-search="${esc(modKey)}" value="${esc(val)}"
+        placeholder="${esc(placeholder)}"
+        class="w-full pl-9 pr-9 py-2 rounded-xl border border-slate-300 bg-white text-xs font-medium text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-400" />
+      ${val ? `
+        <button type="button" data-clear-mod-search="${esc(modKey)}" aria-label="Clear search"
+          class="absolute right-2 top-1/2 -translate-y-1/2 w-6 h-6 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-600 text-xs font-bold flex items-center justify-center">✕</button>
+      ` : ''}
+    </div>
+  `;
+}
+
+if (!window.__modSearchDelegated) {
+  window.__modSearchDelegated = true;
+  document.addEventListener('input', e => {
+    const inp = e.target.closest('[data-mod-search]');
+    if (!inp) return;
+    const modKey = inp.getAttribute('data-mod-search');
+    const pos = inp.selectionStart ?? inp.value.length;
+    ui.modSearch[modKey] = inp.value;
+    renderApp();
+    // Preserve focus and cursor position after re-render
+    const next = document.querySelector(`[data-mod-search="${modKey}"]`);
+    if (next) {
+      next.focus();
+      try { next.setSelectionRange(pos, pos); } catch (_) {}
+    }
+  });
+
+  document.addEventListener('click', e => {
+    const btn = e.target.closest('[data-clear-mod-search]');
+    if (!btn) return;
+    const modKey = btn.getAttribute('data-clear-mod-search');
+    ui.modSearch[modKey] = '';
+    renderApp();
+    document.querySelector(`[data-mod-search="${modKey}"]`)?.focus();
+  });
 }
 
 function formatEqWhatsApp(eq) {
@@ -2594,6 +2728,8 @@ function renderStaffView(root) {
     return true;
   });
 
+  const staffSplit = splitUpcomingAndPast(filtered, 'staff', s => [s.dateFrom, s.dateTo], !!q);
+  const staffList = staffSplit.visible;
   const focusedStaffId = (ui.focusedCard && ui.focusedCard.module === 'staff') ? ui.focusedCard.id : null;
   root.innerHTML = `
     ${renderBackToCalendarBar('staff')}
@@ -2621,8 +2757,9 @@ function renderStaffView(root) {
     <input id="staffSearchInput" type="search" value="${esc(ui.staffSearch)}" placeholder="Search staff name, designation, remarks..."
       class="w-full px-3.5 py-2.5 rounded-xl bg-white border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500" />
 
+    ${renderPastToggleBar('staff', staffSplit.pastCount, !!q)}
     <div class="space-y-2.5">
-      ${filtered.length ? filtered.map(s => {
+      ${staffList.length ? staffList.map(s => {
         const isFocused = focusedStaffId === s.id;
         const canEditStaff = canEdit('staff');
         const stCls = s.status === 'Approved' ? 'bg-emerald-100 text-emerald-800 border-emerald-200'
@@ -2823,6 +2960,12 @@ function copyTomorrowGmItinerary() {
 function renderMeetingsView(root) {
   const accMtg = getModuleAccent('meetings');
   const focusedId = (ui.focusedCard && ui.focusedCard.module === 'meetings') ? ui.focusedCard.id : null;
+  const q = getModuleSearchQuery('meetings');
+  const mtgFiltered = [...state.meetings]
+    .filter(m => matchesModuleSearch('meetings', m, q))
+    .sort((a, b) => compareByDateTime(a.date, a.startTime, b.date, b.startTime));
+  const mtgSplit = splitUpcomingAndPast(mtgFiltered, 'meetings', m => [m.date, m.endDate || m.date], !!q);
+  const mtgList = mtgSplit.visible;
   root.innerHTML = `
     ${renderBackToCalendarBar('meetings')}
     <div class="bg-indigo-50 border border-indigo-200 rounded-2xl p-3 flex items-center justify-between gap-2 flex-wrap">
@@ -2835,11 +2978,13 @@ function renderMeetingsView(root) {
           class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold transition">
           <i data-lucide="copy" class="w-3.5 h-3.5"></i><span>Copy Tomorrow</span>
         </button>
-        <span class="text-lg font-extrabold text-indigo-700">${state.meetings.length}</span>
+        <span class="text-lg font-extrabold text-indigo-700">${mtgSplit.upcomingCount}</span>
       </div>
     </div>
+    ${renderModuleSearchBar('meetings', 'Search meetings, POM, venue, attendees, date, train, tasks...')}
+    ${renderPastToggleBar('meetings', mtgSplit.pastCount, !!q)}
     <div class="space-y-2.5">
-      ${state.meetings.length ? [...state.meetings].sort((a,b) => compareByDateTime(a.date, a.startTime, b.date, b.startTime)).map(m => {
+      ${mtgList.length ? mtgList.map(m => {
         const scheds = getSchedulesFor('meetings', m.id);
         const st = fmtTime(m.startTime);
         const et = fmtTime(m.endTime);
@@ -2959,15 +3104,23 @@ function renderProtocolView(root) {
   const accProt = getModuleAccent('protocol');
   const focusedId = (ui.focusedCard && ui.focusedCard.module === 'protocol') ? ui.focusedCard.id : null;
   const linkedRooms = getProtocolLinkedRooms();
+  const q = getModuleSearchQuery('protocol');
+  const protFiltered = [...state.protocol]
+    .filter(p => matchesModuleSearch('protocol', p, q))
+    .sort((a, b) => compareByDateTime(a.eventDate, a.startTime, b.eventDate, b.startTime));
+  const protSplit = splitUpcomingAndPast(protFiltered, 'protocol', p => [p.eventDate, p.eventDate], !!q);
+  const protList = protSplit.visible;
   root.innerHTML = `
     ${renderBackToCalendarBar('protocol')}
     <div class="flex bg-white p-1 rounded-xl border border-slate-200">
-      <button type="button" id="btnProtReq" class="flex-1 py-2 rounded-lg text-xs font-bold ${ui.protocolSub === 'requests' ? 'bg-violet-600 text-white' : 'text-slate-600'}">Protocol Duties (${state.protocol.length})</button>
+      <button type="button" id="btnProtReq" class="flex-1 py-2 rounded-lg text-xs font-bold ${ui.protocolSub === 'requests' ? 'bg-violet-600 text-white' : 'text-slate-600'}">Protocol Duties (${protSplit.upcomingCount})</button>
       <button type="button" id="btnProtRooms" class="flex-1 py-2 rounded-lg text-xs font-bold ${ui.protocolSub === 'rooms' ? 'bg-violet-600 text-white' : 'text-slate-600'}">Linked Rooms (${linkedRooms.length})</button>
     </div>
     ${ui.protocolSub === 'requests' ? `
+      ${renderModuleSearchBar('protocol', 'Search visitors, temple, rooms, officer, train, date, tasks...')}
+      ${renderPastToggleBar('protocol', protSplit.pastCount, !!q)}
       <div class="space-y-2.5">
-        ${state.protocol.length ? [...state.protocol].sort((a,b) => compareByDateTime(a.eventDate, a.startTime, b.eventDate, b.startTime)).map(p => {
+        ${protList.length ? protList.map(p => {
           const scheds = getSchedulesFor('protocol', p.id);
           const st = fmtTime(p.startTime);
           const et = fmtTime(p.endTime);
@@ -3132,24 +3285,31 @@ function renderBlwCalendarView(root) {
 
 // ==================== RENDER: NITYA (HOMEWORK & SCHOOL EVENTS) ====================
 function renderNityaView(root) {
-  const hwAll = state.nitya.filter(n => n.entryType === 'Homework');
+  const q = getModuleSearchQuery('nitya');
+  const hwAll = state.nitya.filter(n => n.entryType === 'Homework' && matchesModuleSearch('nitya', n, q));
   const hwPending = hwAll.filter(n => n.status !== 'Done');
-  const hwList = ui.nityaShowDone ? hwAll : hwPending;
-  const events = state.nitya.filter(n => n.entryType !== 'Homework').sort((a,b) => compareByDateTime(a.date, a.time, b.date, b.time));
+  const hwList = (ui.nityaShowDone || !!q) ? hwAll : hwPending;
+  const eventsAll = state.nitya
+    .filter(n => n.entryType !== 'Homework' && matchesModuleSearch('nitya', n, q))
+    .sort((a, b) => compareByDateTime(a.date, a.time, b.date, b.time));
+  const nityaSplit = splitUpcomingAndPast(eventsAll, 'nitya', n => [n.date, n.date], !!q);
+  const events = nityaSplit.visible;
 
   root.innerHTML = `
     <div class="bg-gradient-to-r from-pink-600 to-rose-500 text-white rounded-2xl p-3.5 shadow-sm flex items-center justify-between">
       <div>
         <div class="text-xs font-bold uppercase tracking-wider text-pink-100">Nitya • School &amp; Homework</div>
-        <div class="text-base font-extrabold mt-0.5">${hwPending.length} Pending Homework • ${events.length} Events</div>
+        <div class="text-base font-extrabold mt-0.5">${hwPending.length} Pending Homework • ${nityaSplit.upcomingCount} Events</div>
       </div>
       <i data-lucide="backpack" class="w-7 h-7 text-pink-100"></i>
     </div>
 
     <div class="flex bg-white p-1 rounded-xl border border-slate-200">
       <button type="button" id="btnNityaHw" class="flex-1 py-2 rounded-lg text-xs font-bold ${ui.nityaSub === 'homework' ? 'bg-pink-600 text-white' : 'text-slate-600'}">Homework (${hwPending.length})</button>
-      <button type="button" id="btnNityaEv" class="flex-1 py-2 rounded-lg text-xs font-bold ${ui.nityaSub === 'events' ? 'bg-pink-600 text-white' : 'text-slate-600'}">School Events (${events.length})</button>
+      <button type="button" id="btnNityaEv" class="flex-1 py-2 rounded-lg text-xs font-bold ${ui.nityaSub === 'events' ? 'bg-pink-600 text-white' : 'text-slate-600'}">School Events (${nityaSplit.upcomingCount})</button>
     </div>
+
+    ${renderModuleSearchBar('nitya', 'Search homework, school events, subject, date, notes...')}
 
     ${ui.nityaSub === 'homework' ? `
       <div class="flex items-center justify-between px-1">
@@ -3188,6 +3348,7 @@ function renderNityaView(root) {
         `}
       </div>
     ` : `
+      ${renderPastToggleBar('nitya', nityaSplit.pastCount, !!q)}
       <div class="space-y-2.5">
         ${events.length ? events.map(ev => `
           <button type="button" data-open-event="nitya::${esc(ev.id)}"
@@ -3243,6 +3404,8 @@ function renderEqView(root) {
     return true;
   }).sort((a, b) => String(a.doj || '').localeCompare(String(b.doj || '')));
 
+  const eqSplit = splitUpcomingAndPast(list, 'eq', item => [item.doj, item.doj], !!q);
+  const eqList = eqSplit.visible;
   const pendingCount = (state.eqRequests || []).filter(x => String(x.status || 'Pending').toLowerCase().includes('pend')).length;
 
   root.innerHTML = `
@@ -3277,8 +3440,9 @@ function renderEqView(root) {
       </div>
     </div>
 
+    ${renderPastToggleBar('eq', eqSplit.pastCount, !!q)}
     <div class="space-y-2.5">
-      ${list.length ? list.map(eq => {
+      ${eqList.length ? eqList.map(eq => {
         const isFocused = focusedId === eq.id;
         const stLower = String(eq.status || 'Pending').toLowerCase();
         const stBadge = stLower.includes('confirm') || stLower.includes('allot')
@@ -3817,6 +3981,10 @@ function renderCustomModuleView(root, mod) {
     if (dDiff !== 0) return dDiff;
     return parseTimeMinutes(a.startTime) - parseTimeMinutes(b.startTime);
   });
+  const q = getModuleSearchQuery(mod.key);
+  const filteredRows = rows.filter(r => matchesModuleSearch(mod.key, r, q));
+  const customSplit = splitUpcomingAndPast(filteredRows, mod.key, r => [r.date, r.endDate || r.date], !!q);
+  const customList = customSplit.visible;
   const focusedId = (ui.focusedCard && ui.focusedCard.module === mod.key) ? ui.focusedCard.id : null;
   const editable = canEdit(mod.key);
 
@@ -3828,7 +3996,7 @@ function renderCustomModuleView(root, mod) {
         <div class="flex items-center gap-1.5 flex-wrap">
           <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background:${acc.dot}"></span>
           <div class="text-sm font-extrabold text-slate-900 truncate">${esc(mod.label)}</div>
-          <span class="px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-white/80" style="color:${acc.text}">${rows.length}</span>
+          <span class="px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-white/80" style="color:${acc.text}">${customSplit.upcomingCount}</span>
           ${isPersist ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-100 text-indigo-700">Persistent</span>` : ''}
         </div>
         <div class="text-xs text-slate-600 mt-0.5">${esc(mod.desc || 'Google Sheet tab: ' + mod.sheetName)}${isPersist ? ' • Undated tasks repeat daily until Done' : ''}</div>
@@ -3836,8 +4004,11 @@ function renderCustomModuleView(root, mod) {
       ${editable ? `<button type="button" id="btnAddCustomRow" class="px-3 py-1.5 rounded-xl text-white text-xs font-bold shrink-0 shadow-xs" style="background:${acc.dot}">+ Add</button>` : ''}
     </div>
 
+    ${renderModuleSearchBar(mod.key, `Search ${mod.label}, date, venue, notes, tasks...`)}
+    ${renderPastToggleBar(mod.key, customSplit.pastCount, !!q)}
+
     <div class="space-y-2.5">
-      ${rows.length ? rows.map(r => {
+      ${customList.length ? customList.map(r => {
         const sTime = fmtTime(r.startTime || '');
         const eTime = fmtTime(r.endTime || '');
         const dur = fmtDuration(sTime, eTime);
